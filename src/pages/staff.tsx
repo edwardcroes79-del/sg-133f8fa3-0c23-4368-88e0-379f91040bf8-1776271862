@@ -114,8 +114,14 @@ export default function StaffPage() {
       const channel = pusher.subscribe(PUSHER_CHANNEL);
       
       channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
-        // Add the new request to state immediately
-        loadRequests();
+        // Reload requests and update state immediately
+        const stored = storage.getRequests();
+        const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
+        const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
+        
+        // Update the counter reference
+        previousPendingCount.current = currentPendingCount;
+        setRequests(sorted);
         
         // Show notification
         if (notificationsEnabled) {
