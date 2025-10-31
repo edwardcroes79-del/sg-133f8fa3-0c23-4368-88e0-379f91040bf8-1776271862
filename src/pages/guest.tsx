@@ -9,6 +9,7 @@ import { ArrowLeft, Droplets, Receipt, HandHelping, Send, Check } from "lucide-r
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
 import { storage, Request } from "@/lib/storage";
+import { PUSHER_EVENTS } from "@/lib/pusher";
 
 export default function GuestPage() {
   const router = useRouter();
@@ -60,7 +61,7 @@ export default function GuestPage() {
     }
   }, [submitted, currentRequest, toast]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!tableNumber || !selectedType) return;
 
     const newRequest: Request = {
@@ -75,6 +76,20 @@ export default function GuestPage() {
     storage.addRequest(newRequest);
     setCurrentRequest(newRequest);
     setSubmitted(true);
+
+    // Trigger Pusher event for real-time notification
+    try {
+      await fetch("/api/pusher/trigger-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: PUSHER_EVENTS.NEW_REQUEST,
+          data: newRequest,
+        }),
+      });
+    } catch (error) {
+      console.error("Failed to send real-time notification:", error);
+    }
 
     toast({
       title: "Request Sent",

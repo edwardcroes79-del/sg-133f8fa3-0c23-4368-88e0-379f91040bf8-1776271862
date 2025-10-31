@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +17,7 @@ import {
   vibrateDevice,
   NotificationResult
 } from "@/lib/notifications";
+import { getPusherClient, PUSHER_CHANNEL, PUSHER_EVENTS } from "@/lib/pusher";
 
 export default function StaffPage() {
   const router = useRouter();
@@ -107,15 +107,62 @@ export default function StaffPage() {
 
     loadRequests();
     const interval = setInterval(loadRequests, 1000);
+    
+    // Set up Pusher real-time connection
+    const pusher = getPusherClient();
+    if (pusher) {
+      const channel = pusher.subscribe(PUSHER_CHANNEL);
+      
+      channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
+        // Add the new request to state immediately
+        loadRequests();
+        
+        // Show notification
+        if (notificationsEnabled) {
+          showNotification(
+            "New Service Request",
+            `Table ${data.tableNumber} - ${data.type}`
+          );
+          toast({
+            title: "New Request",
+            description: `Table ${data.tableNumber} needs ${data.type}`,
+          });
+        }
+      });
+
+      return () => {
+        channel.unbind_all();
+        channel.unsubscribe();
+        clearInterval(interval);
+      };
+    }
+
     return () => clearInterval(interval);
   }, [notificationsEnabled, toast]);
 
-  const updateRequestStatus = (id: string, status: "accepted" | "resolved") => {
+  const updateRequestStatus = async (id: string, status: "accepted" | "resolved") => {
     storage.updateRequest(id, { status });
     const updated = requests.map((req) =>
       req.id === id ? { ...req, status } : req
     );
     setRequests(updated);
+    
+    // Trigger Pusher event for status update
+    try {
+      const request = updated.find((req) => req.id === id);
+      if (request) {
+        await fetch("/api/pusher/trigger-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            event: status === "accepted" ? PUSHER_EVENTS.REQUEST_UPDATED : PUSHER_EVENTS.REQUEST_RESOLVED,
+            data: request,
+          }),
+        });
+      }
+    } catch (error) {
+      console.error("Failed to send real-time status update:", error);
+    }
     
     // Vibrate on mobile when accepting request
     if (status === "accepted") {

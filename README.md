@@ -39,6 +39,54 @@ A production-ready web application that enables guests to call waiters from thei
 - **QR Code Generation**: qrcode library
 - **State Management**: React Hooks + localStorage
 - **Notifications**: Web Audio API + Browser Notifications API
+- **Real-Time**: Pusher (WebSocket-based real-time updates)
+
+## Setup
+
+### Environment Variables
+
+Create a `.env.local` file in the root directory with your Pusher credentials:
+
+```env
+PUSHER_APP_ID=your_app_id
+NEXT_PUBLIC_PUSHER_KEY=your_pusher_key
+PUSHER_SECRET=your_pusher_secret
+NEXT_PUBLIC_PUSHER_CLUSTER=your_cluster
+```
+
+### Getting Pusher Credentials
+
+1. **Sign up for Pusher**:
+   - Go to [pusher.com](https://pusher.com)
+   - Create a free account
+   - Click "Create App" in the dashboard
+
+2. **Configure Your App**:
+   - Name: "Restaurant Service App"
+   - Cluster: Choose closest to your location (e.g., us2, eu, ap1)
+   - Frontend tech: React
+   - Backend tech: Node.js
+
+3. **Get Your Credentials**:
+   - Go to "App Keys" in your Pusher dashboard
+   - Copy the following values:
+     - `app_id` → `PUSHER_APP_ID`
+     - `key` → `NEXT_PUBLIC_PUSHER_KEY`
+     - `secret` → `PUSHER_SECRET`
+     - `cluster` → `NEXT_PUBLIC_PUSHER_CLUSTER`
+
+4. **Add to Environment**:
+   - In Softgen: Click settings (top right) → Environment tab → Add variables
+   - In Replit: Use the "Secrets" tab (lock icon)
+   - In Vercel: Project Settings → Environment Variables
+
+### Why Pusher?
+
+- **Instant Updates**: Staff sees new requests immediately without polling
+- **Scalable**: Handles multiple staff members and locations
+- **Reliable**: Enterprise-grade WebSocket infrastructure
+- **Free Tier**: 200k messages/day, 100 concurrent connections
+- **No Server Required**: Works perfectly with serverless Next.js
 
 ## Deployment
 
