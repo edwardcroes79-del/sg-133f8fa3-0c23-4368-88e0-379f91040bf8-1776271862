@@ -29,6 +29,7 @@ export default function StaffPage() {
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
   const [showNotificationBanner, setShowNotificationBanner] = useState(false);
   const [pendingCountChanged, setPendingCountChanged] = useState(false);
+  const [currentPendingCount, setCurrentPendingCount] = useState(0);
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
 
@@ -88,18 +89,21 @@ export default function StaffPage() {
     const loadRequests = () => {
       const stored = storage.getRequests();
       const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
+      const newPendingCount = sorted.filter((r) => r.status === "pending").length;
       
-      const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
+      // Update state immediately
+      setCurrentPendingCount(newPendingCount);
+      setRequests(sorted);
       
       // Detect if pending count increased
-      if (currentPendingCount > previousPendingCount.current) {
+      if (newPendingCount > previousPendingCount.current) {
         // Trigger animation
         setPendingCountChanged(true);
         setTimeout(() => setPendingCountChanged(false), 2000);
         
         // Show notification
         if (notificationsEnabled) {
-          const newRequests = currentPendingCount - previousPendingCount.current;
+          const newRequests = newPendingCount - previousPendingCount.current;
           showNotification(
             "New Service Request",
             `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
@@ -109,11 +113,10 @@ export default function StaffPage() {
             description: `${newRequests} new service request${newRequests > 1 ? "s" : ""}`,
           });
         }
+        
+        // Update the reference after comparison
+        previousPendingCount.current = newPendingCount;
       }
-      
-      // Update the reference after comparison
-      previousPendingCount.current = currentPendingCount;
-      setRequests(sorted);
     };
 
     loadRequests();
@@ -128,17 +131,20 @@ export default function StaffPage() {
         // Force immediate reload to get the latest state
         const stored = storage.getRequests();
         const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
-        const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
+        const newPendingCount = sorted.filter((r) => r.status === "pending").length;
+        
+        // Update state immediately
+        setCurrentPendingCount(newPendingCount);
+        setRequests(sorted);
         
         // Trigger animation if count increased
-        if (currentPendingCount > previousPendingCount.current) {
+        if (newPendingCount > previousPendingCount.current) {
           setPendingCountChanged(true);
           setTimeout(() => setPendingCountChanged(false), 2000);
+          
+          // Update reference
+          previousPendingCount.current = newPendingCount;
         }
-        
-        // Update reference and state
-        previousPendingCount.current = currentPendingCount;
-        setRequests(sorted);
         
         // Show notification
         if (notificationsEnabled) {
@@ -218,7 +224,7 @@ export default function StaffPage() {
     return req.status === filter;
   });
 
-  const pendingCount = requests.filter((r) => r.status === "pending").length;
+  const pendingCount = currentPendingCount;
   const acceptedCount = requests.filter((r) => r.status === "accepted").length;
 
   const formatTime = (timestamp: number) => {
