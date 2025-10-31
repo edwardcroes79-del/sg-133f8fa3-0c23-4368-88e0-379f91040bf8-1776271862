@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +29,8 @@ export default function StaffPage() {
   const [showNotificationBanner, setShowNotificationBanner] = useState(false);
   const [pendingCountChanged, setPendingCountChanged] = useState(false);
   const [currentPendingCount, setCurrentPendingCount] = useState(0);
+  const [isConnected, setIsConnected] = useState(false);
+  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
 
@@ -85,6 +86,52 @@ export default function StaffPage() {
     });
   };
 
+  // Force refresh function
+  const forceRefresh = () => {
+    const stored = storage.getRequests();
+    const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
+    const newPendingCount = sorted.filter((r) => r.status === "pending").length;
+    
+    setCurrentPendingCount(newPendingCount);
+    setRequests(sorted);
+    setLastUpdate(new Date());
+    
+    // Trigger animation if count increased
+    if (newPendingCount > previousPendingCount.current) {
+      setPendingCountChanged(true);
+      setTimeout(() => setPendingCountChanged(false), 2000);
+      
+      if (notificationsEnabled) {
+        const newRequests = newPendingCount - previousPendingCount.current;
+        showNotification(
+          "New Service Request",
+          `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
+        );
+        toast({
+          title: "New Request",
+          description: `${newRequests} new service request${newRequests > 1 ? "s" : ""}`,
+        });
+      }
+    }
+    
+    previousPendingCount.current = newPendingCount;
+  };
+
+  // Page Visibility API - refresh when page becomes visible
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        // Page became visible, force refresh
+        forceRefresh();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [notificationsEnabled]);
+
   useEffect(() => {
     const loadRequests = () => {
       const stored = storage.getRequests();
@@ -94,6 +141,7 @@ export default function StaffPage() {
       // Update state immediately
       setCurrentPendingCount(newPendingCount);
       setRequests(sorted);
+      setLastUpdate(new Date());
       
       // Detect if pending count increased
       if (newPendingCount > previousPendingCount.current) {
@@ -120,12 +168,26 @@ export default function StaffPage() {
     };
 
     loadRequests();
-    const interval = setInterval(loadRequests, 1000);
+    // Reduced interval to 500ms for more responsive mobile updates
+    const interval = setInterval(loadRequests, 500);
     
     // Set up Pusher real-time connection
     const pusher = getPusherClient();
     if (pusher) {
       const channel = pusher.subscribe(PUSHER_CHANNEL);
+      
+      // Monitor connection state
+      pusher.connection.bind("connected", () => {
+        setIsConnected(true);
+      });
+      
+      pusher.connection.bind("disconnected", () => {
+        setIsConnected(false);
+      });
+      
+      pusher.connection.bind("unavailable", () => {
+        setIsConnected(false);
+      });
       
       channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
         // Force immediate reload to get the latest state
@@ -136,6 +198,7 @@ export default function StaffPage() {
         // Update state immediately
         setCurrentPendingCount(newPendingCount);
         setRequests(sorted);
+        setLastUpdate(new Date());
         
         // Trigger animation if count increased
         if (newPendingCount > previousPendingCount.current) {
@@ -162,6 +225,7 @@ export default function StaffPage() {
       return () => {
         channel.unbind_all();
         channel.unsubscribe();
+        pusher.connection.unbind_all();
         clearInterval(interval);
       };
     }
@@ -236,6 +300,13 @@ export default function StaffPage() {
     const minutes = Math.floor((Date.now() - timestamp) / 60000);
     return minutes;
   };
+  
+  const getTimeSinceUpdate = () => {
+    const seconds = Math.floor((Date.now() - lastUpdate.getTime()) / 1000);
+    if (seconds < 60) return `${seconds}s ago`;
+    const minutes = Math.floor(seconds / 60);
+    return `${minutes}m ago`;
+  };
 
   // Detect if iOS
   const isIOS = typeof window !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -249,6 +320,15 @@ export default function StaffPage() {
             Back to Home
           </Button>
           <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={forceRefresh}
+              title="Refresh requests"
+            >
+              <Clock className="w-4 h-4 mr-2" />
+              Refresh
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -271,8 +351,18 @@ export default function StaffPage() {
 
         <div className="max-w-6xl mx-auto">
           <div className="mb-8">
-            <h1 className="text-4xl font-bold text-gray-900 mb-2">Staff Dashboard</h1>
-            <p className="text-gray-600">Manage incoming service requests in real-time</p>
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div>
+                <h1 className="text-4xl font-bold text-gray-900 mb-2">Staff Dashboard</h1>
+                <p className="text-gray-600">Manage incoming service requests in real-time</p>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <div className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500" : "bg-yellow-500"}`} />
+                <span className="text-gray-600">
+                  {isConnected ? "Live" : "Polling"} • Updated {getTimeSinceUpdate()}
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Notification Permission Banner */}
