@@ -1,0 +1,57 @@
+
+export interface Request {
+  id: string;
+  tableNumber: string;
+  type: string;
+  note: string;
+  status: "pending" | "accepted" | "resolved";
+  timestamp: number;
+}
+
+const STORAGE_KEY = "waiterRequests";
+
+export const storage = {
+  getRequests: (): Request[] => {
+    if (typeof window === "undefined") return [];
+    try {
+      const data = localStorage.getItem(STORAGE_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveRequests: (requests: Request[]): void => {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+    } catch (error) {
+      console.error("Failed to save requests:", error);
+    }
+  },
+
+  addRequest: (request: Request): void => {
+    const requests = storage.getRequests();
+    requests.push(request);
+    storage.saveRequests(requests);
+  },
+
+  updateRequest: (id: string, updates: Partial<Request>): void => {
+    const requests = storage.getRequests();
+    const updated = requests.map((req) =>
+      req.id === id ? { ...req, ...updates } : req
+    );
+    storage.saveRequests(updated);
+  },
+
+  deleteRequest: (id: string): void => {
+    const requests = storage.getRequests();
+    const filtered = requests.filter((req) => req.id !== id);
+    storage.saveRequests(filtered);
+  },
+
+  clearAll: (): void => {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(STORAGE_KEY, "[]");
+  },
+};

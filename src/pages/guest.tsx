@@ -8,18 +8,12 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Droplets, Receipt, HandHelping, Send, Check } from "lucide-react";
 import { useRouter } from "next/router";
-
-interface Request {
-  id: string;
-  tableNumber: string;
-  type: string;
-  note: string;
-  status: "pending" | "accepted" | "resolved";
-  timestamp: number;
-}
+import { useToast } from "@/hooks/use-toast";
+import { storage, Request } from "@/lib/storage";
 
 export default function GuestPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [tableNumber, setTableNumber] = useState("");
   const [selectedType, setSelectedType] = useState("");
   const [note, setNote] = useState("");
@@ -35,15 +29,26 @@ export default function GuestPage() {
   useEffect(() => {
     if (submitted && currentRequest) {
       const interval = setInterval(() => {
-        const requests = JSON.parse(localStorage.getItem("waiterRequests") || "[]");
+        const requests = storage.getRequests();
         const updated = requests.find((r: Request) => r.id === currentRequest.id);
-        if (updated) {
+        if (updated && updated.status !== currentRequest.status) {
           setCurrentRequest(updated);
+          if (updated.status === "accepted") {
+            toast({
+              title: "Request Accepted",
+              description: "Staff is on the way to your table!",
+            });
+          } else if (updated.status === "resolved") {
+            toast({
+              title: "Request Completed",
+              description: "Thank you for your patience!",
+            });
+          }
         }
       }, 1000);
       return () => clearInterval(interval);
     }
-  }, [submitted, currentRequest]);
+  }, [submitted, currentRequest, toast]);
 
   const handleSubmit = () => {
     if (!tableNumber || !selectedType) return;
@@ -57,12 +62,14 @@ export default function GuestPage() {
       timestamp: Date.now(),
     };
 
-    const requests = JSON.parse(localStorage.getItem("waiterRequests") || "[]");
-    requests.push(newRequest);
-    localStorage.setItem("waiterRequests", JSON.stringify(requests));
-
+    storage.addRequest(newRequest);
     setCurrentRequest(newRequest);
     setSubmitted(true);
+
+    toast({
+      title: "Request Sent",
+      description: "Your request has been sent to the staff",
+    });
   };
 
   const handleNewRequest = () => {
@@ -92,13 +99,16 @@ export default function GuestPage() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="text-center">
-                  <Badge variant={
-                    currentRequest.status === "resolved" ? "default" :
-                    currentRequest.status === "accepted" ? "secondary" : "outline"
-                  } className="text-lg px-4 py-2">
-                    {currentRequest.status === "pending" && "Waiting for staff..."}
-                    {currentRequest.status === "accepted" && "Staff on the way!"}
-                    {currentRequest.status === "resolved" && "Completed"}
+                  <Badge 
+                    variant={
+                      currentRequest.status === "resolved" ? "default" :
+                      currentRequest.status === "accepted" ? "secondary" : "outline"
+                    } 
+                    className="text-lg px-4 py-2"
+                  >
+                    {currentRequest.status === "pending" && "⏳ Waiting for staff..."}
+                    {currentRequest.status === "accepted" && "✅ Staff on the way!"}
+                    {currentRequest.status === "resolved" && "✓ Completed"}
                   </Badge>
                 </div>
 
@@ -108,9 +118,9 @@ export default function GuestPage() {
                     <span className="capitalize">{currentRequest.type}</span>
                   </div>
                   {currentRequest.note && (
-                    <div className="flex justify-between">
+                    <div className="flex flex-col gap-1">
                       <span className="font-semibold">Note:</span>
-                      <span className="text-right">{currentRequest.note}</span>
+                      <span className="text-sm text-gray-600">{currentRequest.note}</span>
                     </div>
                   )}
                   <div className="flex justify-between">
@@ -118,6 +128,13 @@ export default function GuestPage() {
                     <span className="capitalize">{currentRequest.status}</span>
                   </div>
                 </div>
+
+                {currentRequest.status !== "resolved" && (
+                  <div className="text-center text-sm text-gray-600">
+                    <p>Please wait, we'll be with you shortly.</p>
+                    <p className="mt-2">This page will update automatically when your request is accepted.</p>
+                  </div>
+                )}
 
                 {currentRequest.status === "resolved" && (
                   <Button onClick={handleNewRequest} className="w-full" size="lg">
@@ -143,7 +160,7 @@ export default function GuestPage() {
         <div className="max-w-2xl mx-auto">
           <Card>
             <CardHeader>
-              <CardTitle className="text-3xl">Request Service</CardTitle>
+              <CardTitle className="text-2xl sm:text-3xl">Request Service</CardTitle>
               <CardDescription>Let our staff know what you need</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -161,7 +178,7 @@ export default function GuestPage() {
 
               <div className="space-y-2">
                 <Label>What do you need?</Label>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {requestTypes.map((type) => {
                     const Icon = type.icon;
                     return (
