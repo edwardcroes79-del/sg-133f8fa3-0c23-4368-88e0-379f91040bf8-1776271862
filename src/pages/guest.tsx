@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +24,17 @@ export default function GuestPage() {
     { id: "bill", label: "Bill", icon: Receipt, color: "bg-green-100 text-green-600 hover:bg-green-200" },
     { id: "assistance", label: "Assistance", icon: HandHelping, color: "bg-purple-100 text-purple-600 hover:bg-purple-200" },
   ];
+
+  useEffect(() => {
+    if (router.isReady && router.query.table) {
+      const tableFromUrl = router.query.table as string;
+      setTableNumber(tableFromUrl);
+      toast({
+        title: "Welcome!",
+        description: `Table ${tableFromUrl} detected from QR code`,
+      });
+    }
+  }, [router.isReady, router.query.table, toast]);
 
   useEffect(() => {
     if (submitted && currentRequest) {

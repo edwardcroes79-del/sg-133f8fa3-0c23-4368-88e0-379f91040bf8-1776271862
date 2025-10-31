@@ -1,8 +1,7 @@
-
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Bell } from "lucide-react";
+import { Users, Bell, Utensils, QrCode } from "lucide-react";
 import { useRouter } from "next/router";
 
 export default function HomePage() {
