@@ -6,7 +6,8 @@ A production-ready web application that enables guests to call waiters from thei
 ## Features
 
 ### Guest Interface
-- Select table number
+- **QR Code Support**: Scan table QR codes to auto-fill table number
+- Select table number manually or via QR code
 - Request common services (water, bill, assistance)
 - Add optional notes for specific requests
 - Real-time status updates (pending → accepted → resolved)
@@ -20,6 +21,14 @@ A production-ready web application that enables guests to call waiters from thei
 - Visual urgency indicators for old requests
 - Statistics overview (pending, in progress, total)
 
+### QR Code Generator
+- **NEW**: Generate QR codes for all restaurant tables
+- Customize number of tables (1-100)
+- Download individual QR codes as PNG images
+- Download all QR codes at once
+- Print-friendly layout for easy printing
+- Automatic table number detection when guests scan
+
 ## Tech Stack
 
 - **Framework**: Next.js 15.2 (Page Router)
@@ -27,6 +36,7 @@ A production-ready web application that enables guests to call waiters from thei
 - **Styling**: Tailwind CSS v3
 - **UI Components**: shadcn/ui
 - **Icons**: Lucide React
+- **QR Code Generation**: qrcode library
 - **State Management**: React Hooks + localStorage
 - **Notifications**: Web Audio API + Browser Notifications API
 
@@ -79,15 +89,32 @@ The app works on any Node.js hosting platform:
 
 ## Usage
 
-### For Guests
+### Setting Up QR Codes
 
 1. Visit the home page
+2. Click "Generate QR Codes"
+3. Enter the number of tables in your restaurant
+4. Click "Generate QR Codes"
+5. Download individual codes or print all at once
+6. Place QR codes on tables (print on stands or laminate)
+
+### For Guests
+
+**Method 1: QR Code Scan** (Recommended)
+1. Scan the QR code on your table with your phone camera
+2. Browser opens with table number pre-filled
+3. Select a service type (water, bill, or assistance)
+4. Optionally add a note
+5. Click "Send Request"
+6. Wait for staff to accept and fulfill your request
+
+**Method 2: Manual Entry**
+1. Visit the home page
 2. Click "Enter as Guest"
-3. Enter your table number
-4. Select a service type (water, bill, or assistance)
+3. Enter your table number manually
+4. Select a service type
 5. Optionally add a note
 6. Click "Send Request"
-7. Wait for staff to accept and fulfill your request
 
 ### For Staff
 
@@ -100,6 +127,16 @@ The app works on any Node.js hosting platform:
 7. Use filters to view specific request types
 
 ## Features in Detail
+
+### QR Code System
+- **Dynamic Generation**: Create QR codes for any number of tables
+- **URL-Based**: QR codes link to `/guest?table=X` for automatic table detection
+- **Print Optimization**: Special print CSS ensures high-quality printouts
+- **Download Options**: 
+  - Individual PNG downloads (300x300px)
+  - Batch download all codes at once
+  - Print directly from browser
+- **Mobile-Friendly**: QR codes work with all phone camera apps
 
 ### Real-Time Updates
 - Polling mechanism updates every 1 second
@@ -129,7 +166,8 @@ src/
 ├── pages/
 │   ├── index.tsx          # Home page with navigation
 │   ├── guest.tsx          # Guest request interface
-│   └── staff.tsx          # Staff dashboard
+│   ├── staff.tsx          # Staff dashboard
+│   └── qr-codes.tsx       # QR code generator (NEW)
 ├── components/
 │   └── ui/                # shadcn/ui components
 ├── lib/
@@ -164,11 +202,50 @@ Edit the interval in `useEffect`:
 const interval = setInterval(loadRequests, 1000); // Change 1000 to your value (ms)
 ```
 
+### QR Code Customization
+
+Edit QR code options in `src/pages/qr-codes.tsx`:
+
+```typescript
+const dataUrl = await QRCodeLib.toDataURL(url, {
+  width: 300,        // Size in pixels
+  margin: 2,         // White space around QR code
+  color: {
+    dark: "#000000", // QR code color
+    light: "#FFFFFF", // Background color
+  },
+});
+```
+
 ### Styling
 
 - Primary colors are defined in `src/styles/globals.css`
 - Tailwind utilities can be customized in `tailwind.config.ts`
 - Component styles use Tailwind classes
+
+## Best Practices for QR Code Deployment
+
+1. **Printing**:
+   - Print on high-quality paper or cardstock
+   - Use a laser printer for best results
+   - Minimum size: 2x2 inches for reliable scanning
+
+2. **Placement**:
+   - Place QR codes in table stands or holders
+   - Laminate codes to protect from spills
+   - Ensure good lighting for scanning
+   - Keep codes at eye level when seated
+
+3. **Testing**:
+   - Test all QR codes before deployment
+   - Verify correct table numbers
+   - Test with multiple phone types
+   - Ensure WiFi is available for guests
+
+4. **Maintenance**:
+   - Replace damaged or faded codes
+   - Clean regularly to maintain scannability
+   - Update codes if URL structure changes
 
 ## Browser Support
 
@@ -176,6 +253,24 @@ const interval = setInterval(loadRequests, 1000); // Change 1000 to your value (
 - Firefox
 - Safari
 - Mobile browsers (iOS Safari, Chrome Mobile)
+
+## Troubleshooting
+
+### QR Codes Not Scanning
+- Ensure adequate lighting
+- Check that QR code is not damaged or dirty
+- Try different camera apps
+- Verify the printed size is adequate (minimum 2x2 inches)
+
+### Table Number Not Auto-Filling
+- Check that the URL parameter is correct: `/guest?table=X`
+- Verify JavaScript is enabled in the browser
+- Clear browser cache and reload
+
+### Notifications Not Working
+- Grant browser notification permissions
+- Check that sound is not muted
+- Ensure browser supports Web Audio API
 
 ## License
 
