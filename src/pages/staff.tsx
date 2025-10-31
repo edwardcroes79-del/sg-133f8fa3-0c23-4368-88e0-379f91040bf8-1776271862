@@ -3,11 +3,21 @@ import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Check, X, Clock, Bell, BellOff } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ArrowLeft, Check, X, Clock, Bell, BellOff, AlertCircle, CheckCircle, Volume2 } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
 import { storage, Request } from "@/lib/storage";
-import { playNotificationSound, requestBrowserNotification, showBrowserNotification } from "@/lib/notifications";
+import { 
+  playNotificationSound, 
+  requestBrowserNotification, 
+  showNotification,
+  getNotificationPermission,
+  isNotificationSupported,
+  sendTestNotification,
+  vibrateDevice,
+  NotificationResult
+} from "@/lib/notifications";
 
 export default function StaffPage() {
   const router = useRouter();
@@ -15,11 +25,62 @@ export default function StaffPage() {
   const [requests, setRequests] = useState<Request[]>([]);
   const [filter, setFilter] = useState<"all" | "pending" | "accepted" | "resolved">("all");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
+  const [showNotificationBanner, setShowNotificationBanner] = useState(false);
   const previousPendingCount = useRef(0);
+  const hasRequestedPermission = useRef(false);
 
+  // Check notification permission on mount
   useEffect(() => {
-    requestBrowserNotification();
+    if (isNotificationSupported()) {
+      const permission = getNotificationPermission();
+      setNotificationPermission(permission);
+      setShowNotificationBanner(permission !== "granted");
+    } else {
+      setShowNotificationBanner(true);
+    }
   }, []);
+
+  // Request notification permission
+  const handleRequestNotifications = async () => {
+    if (hasRequestedPermission.current) return;
+    hasRequestedPermission.current = true;
+
+    const result: NotificationResult = await requestBrowserNotification();
+    
+    if (result.success) {
+      setNotificationPermission("granted");
+      setShowNotificationBanner(false);
+      toast({
+        title: "Notifications Enabled",
+        description: result.message,
+      });
+    } else {
+      toast({
+        title: "Notifications Info",
+        description: result.message,
+        variant: "default",
+      });
+    }
+
+    // Update permission state
+    if (isNotificationSupported()) {
+      setNotificationPermission(getNotificationPermission());
+    }
+
+    setTimeout(() => {
+      hasRequestedPermission.current = false;
+    }, 2000);
+  };
+
+  // Test notification
+  const handleTestNotification = () => {
+    const result = sendTestNotification();
+    toast({
+      title: result.success ? "Test Sent" : "Test Alert",
+      description: result.message,
+    });
+  };
 
   useEffect(() => {
     const loadRequests = () => {
@@ -30,8 +91,7 @@ export default function StaffPage() {
       
       if (notificationsEnabled && currentPendingCount > previousPendingCount.current) {
         const newRequests = currentPendingCount - previousPendingCount.current;
-        playNotificationSound();
-        showBrowserNotification(
+        showNotification(
           "New Service Request",
           `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
         );
@@ -56,6 +116,11 @@ export default function StaffPage() {
       req.id === id ? { ...req, status } : req
     );
     setRequests(updated);
+    
+    // Vibrate on mobile when accepting request
+    if (status === "accepted") {
+      vibrateDevice(200);
+    }
     
     toast({
       title: status === "accepted" ? "Request Accepted" : "Request Resolved",
@@ -96,6 +161,9 @@ export default function StaffPage() {
     return minutes;
   };
 
+  // Detect if iOS
+  const isIOS = typeof window !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
       <div className="container mx-auto px-4 py-8">
@@ -115,7 +183,7 @@ export default function StaffPage() {
               ) : (
                 <BellOff className="w-4 h-4 mr-2" />
               )}
-              {notificationsEnabled ? "Notifications On" : "Notifications Off"}
+              {notificationsEnabled ? "Alerts On" : "Alerts Off"}
             </Button>
             {requests.length > 0 && (
               <Button variant="outline" onClick={clearAll} size="sm">
@@ -130,6 +198,77 @@ export default function StaffPage() {
             <h1 className="text-4xl font-bold text-gray-900 mb-2">Staff Dashboard</h1>
             <p className="text-gray-600">Manage incoming service requests in real-time</p>
           </div>
+
+          {/* Notification Permission Banner */}
+          {showNotificationBanner && (
+            <Alert className="mb-6">
+              {notificationPermission === "granted" ? (
+                <CheckCircle className="h-4 w-4" />
+              ) : (
+                <AlertCircle className="h-4 w-4" />
+              )}
+              <AlertTitle>
+                {isIOS 
+                  ? "Mobile Alerts Active" 
+                  : notificationPermission === "denied" 
+                    ? "Notifications Blocked"
+                    : "Enable Notifications"}
+              </AlertTitle>
+              <AlertDescription className="space-y-3">
+                {isIOS ? (
+                  <>
+                    <p className="text-sm">
+                      iOS Safari doesn't support browser notifications, but you'll still receive:
+                    </p>
+                    <ul className="text-sm list-disc list-inside space-y-1 ml-2">
+                      <li>Sound alerts when new requests arrive</li>
+                      <li>Vibration feedback (if enabled on your device)</li>
+                      <li>Visual toast notifications on screen</li>
+                    </ul>
+                  </>
+                ) : notificationPermission === "denied" ? (
+                  <>
+                    <p className="text-sm">
+                      Notifications are blocked. To enable them:
+                    </p>
+                    <ol className="text-sm list-decimal list-inside space-y-1 ml-2">
+                      <li>Click the lock icon in your browser's address bar</li>
+                      <li>Find "Notifications" and set to "Allow"</li>
+                      <li>Refresh this page</li>
+                    </ol>
+                    <p className="text-sm text-gray-600">
+                      You'll still receive sound alerts and visual notifications on this page.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm">
+                      Enable browser notifications to get alerts even when this tab is in the background.
+                    </p>
+                    <div className="flex gap-2 mt-3">
+                      <Button size="sm" onClick={handleRequestNotifications}>
+                        Enable Notifications
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={handleTestNotification}>
+                        <Volume2 className="w-4 h-4 mr-2" />
+                        Test Alert
+                      </Button>
+                    </div>
+                  </>
+                )}
+                {!isIOS && notificationPermission !== "denied" && (
+                  <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    onClick={() => setShowNotificationBanner(false)}
+                    className="mt-2"
+                  >
+                    Dismiss
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <Card 
