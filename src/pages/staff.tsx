@@ -89,6 +89,7 @@ export default function StaffPage() {
       
       const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
       
+      // Only show notification if pending count increased
       if (notificationsEnabled && currentPendingCount > previousPendingCount.current) {
         const newRequests = currentPendingCount - previousPendingCount.current;
         showNotification(
@@ -101,6 +102,7 @@ export default function StaffPage() {
         });
       }
       
+      // Update the reference AFTER comparison
       previousPendingCount.current = currentPendingCount;
       setRequests(sorted);
     };
@@ -117,8 +119,10 @@ export default function StaffPage() {
         // Reload requests and update state immediately
         const stored = storage.getRequests();
         const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
+        const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
         
-        // Update state immediately - let polling interval handle counter comparison
+        // Update the counter reference immediately so UI reflects change
+        previousPendingCount.current = currentPendingCount;
         setRequests(sorted);
         
         // Show notification
