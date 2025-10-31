@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +28,7 @@ export default function StaffPage() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
   const [showNotificationBanner, setShowNotificationBanner] = useState(false);
+  const [pendingCountChanged, setPendingCountChanged] = useState(false);
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
 
@@ -89,20 +91,27 @@ export default function StaffPage() {
       
       const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
       
-      // Only show notification if pending count increased
-      if (notificationsEnabled && currentPendingCount > previousPendingCount.current) {
-        const newRequests = currentPendingCount - previousPendingCount.current;
-        showNotification(
-          "New Service Request",
-          `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
-        );
-        toast({
-          title: "New Request",
-          description: `${newRequests} new service request${newRequests > 1 ? "s" : ""}`,
-        });
+      // Detect if pending count increased
+      if (currentPendingCount > previousPendingCount.current) {
+        // Trigger animation
+        setPendingCountChanged(true);
+        setTimeout(() => setPendingCountChanged(false), 2000);
+        
+        // Show notification
+        if (notificationsEnabled) {
+          const newRequests = currentPendingCount - previousPendingCount.current;
+          showNotification(
+            "New Service Request",
+            `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
+          );
+          toast({
+            title: "New Request",
+            description: `${newRequests} new service request${newRequests > 1 ? "s" : ""}`,
+          });
+        }
       }
       
-      // Update the reference AFTER comparison
+      // Update the reference after comparison
       previousPendingCount.current = currentPendingCount;
       setRequests(sorted);
     };
@@ -116,12 +125,18 @@ export default function StaffPage() {
       const channel = pusher.subscribe(PUSHER_CHANNEL);
       
       channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
-        // Reload requests and update state immediately
+        // Force immediate reload to get the latest state
         const stored = storage.getRequests();
         const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
         const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
         
-        // Update the counter reference immediately so UI reflects change
+        // Trigger animation if count increased
+        if (currentPendingCount > previousPendingCount.current) {
+          setPendingCountChanged(true);
+          setTimeout(() => setPendingCountChanged(false), 2000);
+        }
+        
+        // Update reference and state
         previousPendingCount.current = currentPendingCount;
         setRequests(sorted);
         
@@ -328,7 +343,7 @@ export default function StaffPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <Card 
               className={`cursor-pointer hover:shadow-md transition-all ${
-                pendingCount > 0 ? "ring-2 ring-orange-500 animate-pulse" : ""
+                pendingCountChanged ? "ring-2 ring-orange-500 animate-pulse" : ""
               }`}
               onClick={() => setFilter("pending")}
             >
