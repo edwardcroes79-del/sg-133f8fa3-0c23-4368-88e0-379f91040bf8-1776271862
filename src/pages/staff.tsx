@@ -117,10 +117,8 @@ export default function StaffPage() {
         // Reload requests and update state immediately
         const stored = storage.getRequests();
         const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
-        const currentPendingCount = sorted.filter((r) => r.status === "pending").length;
         
-        // Update the counter reference
-        previousPendingCount.current = currentPendingCount;
+        // Update state immediately - let polling interval handle counter comparison
         setRequests(sorted);
         
         // Show notification
