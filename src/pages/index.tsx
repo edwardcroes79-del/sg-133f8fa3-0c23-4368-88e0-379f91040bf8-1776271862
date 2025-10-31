@@ -1,7 +1,9 @@
+
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Bell, Utensils, QrCode } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Users, Bell, Utensils, QrCode, Smartphone } from "lucide-react";
 import { useRouter } from "next/router";
 
 export default function HomePage() {
@@ -28,6 +30,13 @@ export default function HomePage() {
             <h1 className="text-5xl font-bold text-gray-900">Restaurant Service App</h1>
             <p className="text-xl text-gray-600">Quick service requests at your fingertips</p>
           </div>
+
+          <Alert className="bg-blue-50 border-blue-200">
+            <Smartphone className="h-4 w-4" />
+            <AlertDescription className="text-left">
+              <strong>Mobile-Optimized Notifications:</strong> Staff dashboard now supports push notifications on desktop and mobile browsers with sound alerts, vibration feedback, and visual notifications for all devices including iOS.
+            </AlertDescription>
+          </Alert>
 
           <div className="grid md:grid-cols-2 gap-6 mt-12">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => router.push("/guest")}>
@@ -70,13 +79,30 @@ export default function HomePage() {
             </Card>
           </div>
 
+          <Card className="hover:shadow-lg transition-shadow cursor-pointer mt-6" onClick={() => router.push("/qr-codes")}>
+            <CardHeader>
+              <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <QrCode className="w-8 h-8 text-purple-600" />
+              </div>
+              <CardTitle className="text-2xl">Generate QR Codes</CardTitle>
+              <CardDescription className="text-base">
+                Create QR codes for your tables so guests can scan and request service instantly
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button className="w-full" size="lg" variant="outline">
+                Generate Table QR Codes
+              </Button>
+            </CardContent>
+          </Card>
+
           <div className="mt-12 p-6 bg-white rounded-lg shadow-sm border">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">How It Works</h2>
             <div className="grid md:grid-cols-3 gap-6 text-left">
               <div>
                 <div className="w-8 h-8 bg-orange-500 text-white rounded-full flex items-center justify-center font-bold mb-2">1</div>
                 <h3 className="font-semibold mb-1">Select Your Table</h3>
-                <p className="text-sm text-gray-600">Choose your table number from the guest interface</p>
+                <p className="text-sm text-gray-600">Choose your table number from the guest interface or scan a QR code</p>
               </div>
               <div>
                 <div className="w-8 h-8 bg-orange-500 text-white rounded-full flex items-center justify-center font-bold mb-2">2</div>
@@ -86,9 +112,20 @@ export default function HomePage() {
               <div>
                 <div className="w-8 h-8 bg-orange-500 text-white rounded-full flex items-center justify-center font-bold mb-2">3</div>
                 <h3 className="font-semibold mb-1">Get Service</h3>
-                <p className="text-sm text-gray-600">Staff receives notification and responds to your request</p>
+                <p className="text-sm text-gray-600">Staff receives notification instantly and responds to your request</p>
               </div>
             </div>
+          </div>
+
+          <div className="mt-8 p-4 bg-gray-50 rounded-lg text-sm text-gray-600">
+            <p className="font-semibold mb-2">Mobile Notification Features:</p>
+            <ul className="list-disc list-inside space-y-1 text-left max-w-2xl mx-auto">
+              <li>Push notifications for desktop browsers (Chrome, Firefox, Edge)</li>
+              <li>Sound alerts for all devices including iOS Safari</li>
+              <li>Vibration feedback on mobile devices</li>
+              <li>Visual toast notifications always visible</li>
+              <li>Works even when browser tab is in background</li>
+            </ul>
           </div>
         </div>
       </div>
