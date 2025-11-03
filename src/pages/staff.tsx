@@ -1,9 +1,10 @@
+
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ArrowLeft, Check, X, Clock, Bell, BellOff, AlertCircle, CheckCircle, Volume2 } from "lucide-react";
+import { ArrowLeft, Check, X, Clock, Bell, BellOff, AlertCircle, CheckCircle, Volume2, Droplets, Receipt, HandHelping, Sparkles } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
 import { storage, Request } from "@/lib/storage";
@@ -34,7 +35,6 @@ export default function StaffPage() {
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
 
-  // Check notification permission on mount
   useEffect(() => {
     if (isNotificationSupported()) {
       const permission = getNotificationPermission();
@@ -45,7 +45,6 @@ export default function StaffPage() {
     }
   }, []);
 
-  // Request notification permission
   const handleRequestNotifications = async () => {
     if (hasRequestedPermission.current) return;
     hasRequestedPermission.current = true;
@@ -67,7 +66,6 @@ export default function StaffPage() {
       });
     }
 
-    // Update permission state
     if (isNotificationSupported()) {
       setNotificationPermission(getNotificationPermission());
     }
@@ -77,7 +75,6 @@ export default function StaffPage() {
     }, 2000);
   };
 
-  // Test notification
   const handleTestNotification = () => {
     const result = sendTestNotification();
     toast({
@@ -86,7 +83,6 @@ export default function StaffPage() {
     });
   };
 
-  // Force refresh function
   const forceRefresh = () => {
     const stored = storage.getRequests();
     const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
@@ -96,7 +92,6 @@ export default function StaffPage() {
     setRequests(sorted);
     setLastUpdate(new Date());
     
-    // Trigger animation if count increased
     if (newPendingCount > previousPendingCount.current) {
       setPendingCountChanged(true);
       setTimeout(() => setPendingCountChanged(false), 2000);
@@ -117,11 +112,9 @@ export default function StaffPage() {
     previousPendingCount.current = newPendingCount;
   };
 
-  // Page Visibility API - refresh when page becomes visible
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (!document.hidden) {
-        // Page became visible, force refresh
         forceRefresh();
       }
     };
@@ -138,18 +131,14 @@ export default function StaffPage() {
       const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
       const newPendingCount = sorted.filter((r) => r.status === "pending").length;
       
-      // Update state immediately
       setCurrentPendingCount(newPendingCount);
       setRequests(sorted);
       setLastUpdate(new Date());
       
-      // Detect if pending count increased
       if (newPendingCount > previousPendingCount.current) {
-        // Trigger animation
         setPendingCountChanged(true);
         setTimeout(() => setPendingCountChanged(false), 2000);
         
-        // Show notification
         if (notificationsEnabled) {
           const newRequests = newPendingCount - previousPendingCount.current;
           showNotification(
@@ -162,21 +151,17 @@ export default function StaffPage() {
           });
         }
         
-        // Update the reference after comparison
         previousPendingCount.current = newPendingCount;
       }
     };
 
     loadRequests();
-    // Reduced interval to 500ms for more responsive mobile updates
     const interval = setInterval(loadRequests, 500);
     
-    // Set up Pusher real-time connection
     const pusher = getPusherClient();
     if (pusher) {
       const channel = pusher.subscribe(PUSHER_CHANNEL);
       
-      // Monitor connection state
       pusher.connection.bind("connected", () => {
         setIsConnected(true);
       });
@@ -190,26 +175,20 @@ export default function StaffPage() {
       });
       
       channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
-        // Force immediate reload to get the latest state
         const stored = storage.getRequests();
         const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
         const newPendingCount = sorted.filter((r) => r.status === "pending").length;
         
-        // Update state immediately
         setCurrentPendingCount(newPendingCount);
         setRequests(sorted);
         setLastUpdate(new Date());
         
-        // Trigger animation if count increased
         if (newPendingCount > previousPendingCount.current) {
           setPendingCountChanged(true);
           setTimeout(() => setPendingCountChanged(false), 2000);
-          
-          // Update reference
           previousPendingCount.current = newPendingCount;
         }
         
-        // Show notification
         if (notificationsEnabled) {
           showNotification(
             "New Service Request",
@@ -240,7 +219,6 @@ export default function StaffPage() {
     );
     setRequests(updated);
     
-    // Trigger Pusher event for status update
     try {
       const request = updated.find((req) => req.id === id);
       if (request) {
@@ -257,7 +235,6 @@ export default function StaffPage() {
       console.error("Failed to send real-time status update:", error);
     }
     
-    // Vibrate on mobile when accepting request
     if (status === "accepted") {
       vibrateDevice(200);
     }
@@ -308,14 +285,32 @@ export default function StaffPage() {
     return `${minutes}m ago`;
   };
 
-  // Detect if iOS
+  const getRequestIcon = (type: string) => {
+    switch (type) {
+      case "water":
+        return Droplets;
+      case "bill":
+        return Receipt;
+      case "assistance":
+        return HandHelping;
+      default:
+        return Sparkles;
+    }
+  };
+
   const isIOS = typeof window !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
-      <div className="container mx-auto px-4 py-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 relative overflow-hidden">
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 left-10 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-float"></div>
+        <div className="absolute top-40 right-10 w-72 h-72 bg-indigo-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-float" style={{ animationDelay: "1s" }}></div>
+        <div className="absolute -bottom-8 left-1/2 w-72 h-72 bg-purple-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-float" style={{ animationDelay: "2s" }}></div>
+      </div>
+
+      <div className="container relative z-10 mx-auto px-4 py-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-          <Button variant="ghost" onClick={() => router.push("/")}>
+          <Button variant="ghost" onClick={() => router.push("/")} className="hover:bg-white/50">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Home
           </Button>
@@ -325,6 +320,7 @@ export default function StaffPage() {
               size="sm"
               onClick={forceRefresh}
               title="Refresh requests"
+              className="bg-white/80 backdrop-blur-sm hover:bg-white"
             >
               <Clock className="w-4 h-4 mr-2" />
               Refresh
@@ -333,6 +329,7 @@ export default function StaffPage() {
               variant="outline"
               size="sm"
               onClick={() => setNotificationsEnabled(!notificationsEnabled)}
+              className="bg-white/80 backdrop-blur-sm hover:bg-white"
             >
               {notificationsEnabled ? (
                 <Bell className="w-4 h-4 mr-2" />
@@ -342,7 +339,7 @@ export default function StaffPage() {
               {notificationsEnabled ? "Alerts On" : "Alerts Off"}
             </Button>
             {requests.length > 0 && (
-              <Button variant="outline" onClick={clearAll} size="sm">
+              <Button variant="outline" onClick={clearAll} size="sm" className="bg-white/80 backdrop-blur-sm hover:bg-white">
                 Clear All
               </Button>
             )}
@@ -353,27 +350,28 @@ export default function StaffPage() {
           <div className="mb-8">
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div>
-                <h1 className="text-4xl font-bold text-gray-900 mb-2">Staff Dashboard</h1>
-                <p className="text-gray-600">Manage incoming service requests in real-time</p>
+                <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent mb-2">
+                  Staff Dashboard
+                </h1>
+                <p className="text-lg text-gray-600">Manage incoming service requests in real-time</p>
               </div>
-              <div className="flex items-center gap-2 text-sm">
-                <div className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500" : "bg-yellow-500"}`} />
-                <span className="text-gray-600">
-                  {isConnected ? "Live" : "Polling"} • Updated {getTimeSinceUpdate()}
+              <div className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm rounded-full border border-gray-200 text-sm shadow-sm">
+                <div className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500"}`} />
+                <span className="text-gray-700 font-medium">
+                  {isConnected ? "Live" : "Polling"} • {getTimeSinceUpdate()}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Notification Permission Banner */}
           {showNotificationBanner && (
-            <Alert className="mb-6">
+            <Alert className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 shadow-lg">
               {notificationPermission === "granted" ? (
-                <CheckCircle className="h-4 w-4" />
+                <CheckCircle className="h-5 w-5 text-green-600" />
               ) : (
-                <AlertCircle className="h-4 w-4" />
+                <AlertCircle className="h-5 w-5 text-blue-600" />
               )}
-              <AlertTitle>
+              <AlertTitle className="text-base font-semibold">
                 {isIOS 
                   ? "Mobile Alerts Active" 
                   : notificationPermission === "denied" 
@@ -383,10 +381,10 @@ export default function StaffPage() {
               <AlertDescription className="space-y-3">
                 {isIOS ? (
                   <>
-                    <p className="text-sm">
+                    <p className="text-sm text-gray-700">
                       iOS Safari doesn't support browser notifications, but you'll still receive:
                     </p>
-                    <ul className="text-sm list-disc list-inside space-y-1 ml-2">
+                    <ul className="text-sm list-disc list-inside space-y-1 ml-2 text-gray-600">
                       <li>Sound alerts when new requests arrive</li>
                       <li>Vibration feedback (if enabled on your device)</li>
                       <li>Visual toast notifications on screen</li>
@@ -394,25 +392,25 @@ export default function StaffPage() {
                   </>
                 ) : notificationPermission === "denied" ? (
                   <>
-                    <p className="text-sm">
+                    <p className="text-sm text-gray-700">
                       Notifications are blocked. To enable them:
                     </p>
-                    <ol className="text-sm list-decimal list-inside space-y-1 ml-2">
+                    <ol className="text-sm list-decimal list-inside space-y-1 ml-2 text-gray-600">
                       <li>Click the lock icon in your browser's address bar</li>
                       <li>Find "Notifications" and set to "Allow"</li>
                       <li>Refresh this page</li>
                     </ol>
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-gray-600 mt-2">
                       You'll still receive sound alerts and visual notifications on this page.
                     </p>
                   </>
                 ) : (
                   <>
-                    <p className="text-sm">
+                    <p className="text-sm text-gray-700">
                       Enable browser notifications to get alerts even when this tab is in the background.
                     </p>
                     <div className="flex gap-2 mt-3">
-                      <Button size="sm" onClick={handleRequestNotifications}>
+                      <Button size="sm" onClick={handleRequestNotifications} className="bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600">
                         Enable Notifications
                       </Button>
                       <Button size="sm" variant="outline" onClick={handleTestNotification}>
@@ -438,26 +436,35 @@ export default function StaffPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <Card 
-              className={`cursor-pointer hover:shadow-md transition-all ${
-                pendingCountChanged ? "ring-2 ring-orange-500 animate-pulse" : ""
+              className={`cursor-pointer card-hover border-2 overflow-hidden group bg-white/90 backdrop-blur-sm ${
+                pendingCountChanged ? "ring-4 ring-orange-400 animate-pulse" : "border-orange-100"
               }`}
               onClick={() => setFilter("pending")}
             >
-              <CardHeader className="pb-3">
-                <CardDescription>Pending</CardDescription>
-                <CardTitle className="text-3xl text-orange-600">{pendingCount}</CardTitle>
+              <div className="absolute inset-0 bg-gradient-to-br from-orange-400/10 to-red-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+              <CardHeader className="pb-3 relative">
+                <CardDescription className="text-base font-medium text-gray-600">Pending Requests</CardDescription>
+                <CardTitle className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent">
+                  {pendingCount}
+                </CardTitle>
               </CardHeader>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilter("accepted")}>
-              <CardHeader className="pb-3">
-                <CardDescription>In Progress</CardDescription>
-                <CardTitle className="text-3xl text-blue-600">{acceptedCount}</CardTitle>
+            <Card className="cursor-pointer card-hover border-2 border-blue-100 overflow-hidden group bg-white/90 backdrop-blur-sm" onClick={() => setFilter("accepted")}>
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-400/10 to-indigo-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+              <CardHeader className="pb-3 relative">
+                <CardDescription className="text-base font-medium text-gray-600">In Progress</CardDescription>
+                <CardTitle className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent">
+                  {acceptedCount}
+                </CardTitle>
               </CardHeader>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilter("all")}>
-              <CardHeader className="pb-3">
-                <CardDescription>Total Today</CardDescription>
-                <CardTitle className="text-3xl text-gray-600">{requests.length}</CardTitle>
+            <Card className="cursor-pointer card-hover border-2 border-purple-100 overflow-hidden group bg-white/90 backdrop-blur-sm" onClick={() => setFilter("all")}>
+              <div className="absolute inset-0 bg-gradient-to-br from-purple-400/10 to-pink-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+              <CardHeader className="pb-3 relative">
+                <CardDescription className="text-base font-medium text-gray-600">Total Today</CardDescription>
+                <CardTitle className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
+                  {requests.length}
+                </CardTitle>
               </CardHeader>
             </Card>
           </div>
@@ -467,13 +474,15 @@ export default function StaffPage() {
               variant={filter === "all" ? "default" : "outline"}
               onClick={() => setFilter("all")}
               size="sm"
+              className={filter === "all" ? "bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600" : "bg-white/80 backdrop-blur-sm"}
             >
-              All
+              All Requests
             </Button>
             <Button
               variant={filter === "pending" ? "default" : "outline"}
               onClick={() => setFilter("pending")}
               size="sm"
+              className={filter === "pending" ? "bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600" : "bg-white/80 backdrop-blur-sm"}
             >
               Pending
             </Button>
@@ -481,6 +490,7 @@ export default function StaffPage() {
               variant={filter === "accepted" ? "default" : "outline"}
               onClick={() => setFilter("accepted")}
               size="sm"
+              className={filter === "accepted" ? "bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600" : "bg-white/80 backdrop-blur-sm"}
             >
               In Progress
             </Button>
@@ -488,6 +498,7 @@ export default function StaffPage() {
               variant={filter === "resolved" ? "default" : "outline"}
               onClick={() => setFilter("resolved")}
               size="sm"
+              className={filter === "resolved" ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600" : "bg-white/80 backdrop-blur-sm"}
             >
               Resolved
             </Button>
@@ -495,53 +506,68 @@ export default function StaffPage() {
 
           <div className="space-y-4">
             {filteredRequests.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center text-gray-500">
-                  No requests to display
+              <Card className="border-2 border-gray-100 bg-white/90 backdrop-blur-sm">
+                <CardContent className="py-16 text-center">
+                  <Sparkles className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                  <p className="text-xl font-medium text-gray-500">No requests to display</p>
+                  <p className="text-sm text-gray-400 mt-2">New requests will appear here automatically</p>
                 </CardContent>
               </Card>
             ) : (
               filteredRequests.map((request) => {
                 const age = getRequestAge(request.timestamp);
                 const isUrgent = request.status === "pending" && age > 5;
+                const RequestIcon = getRequestIcon(request.type);
                 
                 return (
                   <Card 
                     key={request.id} 
-                    className={`hover:shadow-md transition-shadow ${
-                      isUrgent ? "border-red-500 border-2" : ""
+                    className={`card-hover border-2 overflow-hidden bg-white/95 backdrop-blur-sm ${
+                      isUrgent ? "border-red-400 shadow-lg shadow-red-200 animate-pulse" : "border-gray-200"
                     }`}
                   >
                     <CardContent className="p-4 sm:p-6">
                       <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
                         <div className="flex-1 w-full">
-                          <div className="flex flex-wrap items-center gap-3 mb-2">
-                            <div className="text-xl sm:text-2xl font-bold text-gray-900">
-                              Table {request.tableNumber}
+                          <div className="flex flex-wrap items-center gap-3 mb-3">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                                request.status === "resolved" ? "bg-gradient-to-br from-green-400 to-emerald-500" :
+                                request.status === "accepted" ? "bg-gradient-to-br from-blue-400 to-indigo-500" :
+                                "bg-gradient-to-br from-orange-400 to-pink-500"
+                              }`}>
+                                <RequestIcon className="w-6 h-6 text-white" />
+                              </div>
+                              <div className="text-2xl sm:text-3xl font-bold text-gray-900">
+                                Table {request.tableNumber}
+                              </div>
                             </div>
-                            <Badge variant={
-                              request.status === "resolved" ? "default" :
-                              request.status === "accepted" ? "secondary" : "outline"
-                            }>
+                            <Badge className={`capitalize text-sm px-3 py-1 ${
+                              request.status === "resolved" ? "bg-gradient-to-r from-green-500 to-emerald-500 text-white border-0" :
+                              request.status === "accepted" ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white border-0" :
+                              "bg-gradient-to-r from-orange-500 to-pink-500 text-white border-0"
+                            }`}>
                               {request.status}
                             </Badge>
-                            <div className="flex items-center text-sm text-gray-500">
+                            <div className="flex items-center text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
                               <Clock className="w-4 h-4 mr-1" />
                               {formatTime(request.timestamp)}
                               {age > 0 && ` (${age}m ago)`}
                             </div>
                             {isUrgent && (
-                              <Badge variant="destructive" className="animate-pulse">
-                                Urgent
+                              <Badge className="bg-gradient-to-r from-red-500 to-pink-500 text-white border-0 animate-pulse">
+                                ⚠️ Urgent
                               </Badge>
                             )}
                           </div>
-                          <div className="space-y-1">
-                            <div className="text-base sm:text-lg font-semibold capitalize text-gray-700">
+                          <div className="space-y-2">
+                            <div className="text-lg sm:text-xl font-semibold capitalize text-gray-800">
                               {request.type}
                             </div>
                             {request.note && (
-                              <div className="text-sm sm:text-base text-gray-600 italic">"{request.note}"</div>
+                              <div className="text-sm sm:text-base text-gray-600 italic bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
+                                "{request.note}"
+                              </div>
                             )}
                           </div>
                         </div>
@@ -550,8 +576,9 @@ export default function StaffPage() {
                             <Button
                               onClick={() => updateRequestStatus(request.id, "accepted")}
                               size="sm"
-                              className="flex-1 sm:flex-none"
+                              className="flex-1 sm:flex-none h-11 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 shadow-lg hover:shadow-xl transition-all"
                             >
+                              <Check className="w-4 h-4 mr-1" />
                               Accept
                             </Button>
                           )}
@@ -559,11 +586,10 @@ export default function StaffPage() {
                             <Button
                               onClick={() => updateRequestStatus(request.id, "resolved")}
                               size="sm"
-                              variant="default"
-                              className="flex-1 sm:flex-none"
+                              className="flex-1 sm:flex-none h-11 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 shadow-lg hover:shadow-xl transition-all"
                             >
                               <Check className="w-4 h-4 mr-1" />
-                              Resolve
+                              Mark Resolved
                             </Button>
                           )}
                           {request.status === "resolved" && (
@@ -571,7 +597,7 @@ export default function StaffPage() {
                               onClick={() => deleteRequest(request.id)}
                               size="sm"
                               variant="outline"
-                              className="flex-1 sm:flex-none"
+                              className="flex-1 sm:flex-none h-11 bg-white/80 backdrop-blur-sm hover:bg-red-50 hover:text-red-600 hover:border-red-300 transition-all"
                             >
                               <X className="w-4 h-4 mr-1" />
                               Remove
