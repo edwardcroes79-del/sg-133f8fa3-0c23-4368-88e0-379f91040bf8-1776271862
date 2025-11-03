@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import { Button } from "@/components/ui/button";
@@ -8,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ShieldCheck, Lock, User, ArrowRight, AlertCircle } from "lucide-react";
 import { Header } from "@/components/Header";
-import { authenticate, isAuthenticated } from "@/lib/auth";
+import { login, isAuthenticated } from "@/lib/auth";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -29,7 +28,7 @@ export default function AdminLoginPage() {
     setIsLoading(true);
 
     setTimeout(() => {
-      const result = authenticate(username, password, "super_admin");
+      const result = login(username, password, "super_admin");
       
       if (result.success) {
         router.push("/admin/dashboard");
