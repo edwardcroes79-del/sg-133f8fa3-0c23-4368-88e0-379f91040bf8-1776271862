@@ -1,8 +1,9 @@
+
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Users, Bell, QrCode, Smartphone, Sparkles, Zap, CheckCircle } from "lucide-react";
+import { Users, Bell, QrCode, Smartphone, Sparkles, Zap, CheckCircle, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/router";
 import { Header } from "@/components/Header";
 
@@ -92,7 +93,7 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <Card className="card-hover border-2 border-blue-100 overflow-hidden group cursor-pointer bg-white/90 backdrop-blur-sm" onClick={() => router.push("/staff")}>
+            <Card className="card-hover border-2 border-blue-100 overflow-hidden group cursor-pointer bg-white/90 backdrop-blur-sm" onClick={() => router.push("/staff/login")}>
               <div className="absolute inset-0 bg-gradient-to-br from-blue-400/10 to-indigo-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
               <CardHeader className="relative">
                 <div className="w-20 h-20 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg group-hover:scale-110 transition-transform duration-300">
@@ -105,7 +106,7 @@ export default function HomePage() {
               </CardHeader>
               <CardContent className="relative">
                 <Button className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 shadow-lg hover:shadow-xl transition-all" size="lg">
-                  View Dashboard
+                  Staff Login
                   {pendingCount > 0 && (
                     <span className="ml-3 bg-red-500 text-white text-sm font-bold px-3 py-1 rounded-full animate-pulse">
                       {pendingCount}
@@ -130,25 +131,25 @@ export default function HomePage() {
             </Card>
           </div>
 
-          {/* QR Code Generation Card */}
-          <Card className="card-hover border-2 border-purple-100 overflow-hidden group cursor-pointer bg-white/90 backdrop-blur-sm" onClick={() => router.push("/qr-codes")}>
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-400/10 to-pink-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+          {/* Admin Access Card */}
+          <Card className="mb-12 card-hover border-2 border-emerald-100 overflow-hidden group cursor-pointer bg-white/90 backdrop-blur-sm" onClick={() => router.push("/admin/login")}>
+            <div className="absolute inset-0 bg-gradient-to-br from-emerald-400/10 to-teal-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             <CardHeader className="relative pb-4">
               <div className="flex items-center gap-6">
-                <div className="w-16 h-16 bg-gradient-to-br from-purple-400 to-pink-500 rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
-                  <QrCode className="w-8 h-8 text-white" />
+                <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
+                  <ShieldCheck className="w-8 h-8 text-white" />
                 </div>
                 <div className="flex-1">
-                  <CardTitle className="text-2xl mb-2">Generate QR Codes</CardTitle>
+                  <CardTitle className="text-2xl mb-2">Admin Portal</CardTitle>
                   <CardDescription className="text-base">
-                    Create scannable QR codes for instant table access
+                    Super admin access to manage staff and generate QR codes
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="relative">
-              <Button className="w-full h-12 text-base font-semibold bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 shadow-lg hover:shadow-xl transition-all">
-                Generate Table QR Codes
+              <Button className="w-full h-12 text-base font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-lg hover:shadow-xl transition-all">
+                Admin Login
               </Button>
             </CardContent>
           </Card>

@@ -6,18 +6,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Shield, Lock, ArrowRight, AlertCircle } from "lucide-react";
+import { Shield, Lock, ArrowRight, AlertCircle, User } from "lucide-react";
 import { Header } from "@/components/Header";
-import { authenticateStaff, isStaffAuthenticated } from "@/lib/auth";
+import { login, isAuthenticated } from "@/lib/auth";
 
 export default function StaffLoginPage() {
   const router = useRouter();
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (isStaffAuthenticated()) {
+    if (isAuthenticated("staff")) {
       router.push("/staff");
     }
   }, [router]);
@@ -28,10 +29,12 @@ export default function StaffLoginPage() {
     setIsLoading(true);
 
     setTimeout(() => {
-      if (authenticateStaff(password)) {
+      const result = login(username, password, "staff");
+      
+      if (result.success) {
         router.push("/staff");
       } else {
-        setError("Invalid password. Please try again.");
+        setError(result.error || "Invalid credentials. Please try again.");
         setPassword("");
         setIsLoading(false);
       }
@@ -60,7 +63,7 @@ export default function StaffLoginPage() {
               Staff Login
             </CardTitle>
             <CardDescription className="text-base text-gray-600">
-              Enter your password to access the staff dashboard
+              Enter your credentials to access the staff dashboard
             </CardDescription>
           </CardHeader>
 
@@ -76,6 +79,25 @@ export default function StaffLoginPage() {
               )}
 
               <div className="space-y-3">
+                <Label htmlFor="username" className="text-base font-semibold text-gray-700">
+                  Username
+                </Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <Input
+                    id="username"
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Enter your username"
+                    className="h-14 pl-11 text-lg border-2 focus:border-blue-500 rounded-xl"
+                    required
+                    disabled={isLoading}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
                 <Label htmlFor="password" className="text-base font-semibold text-gray-700">
                   Password
                 </Label>
@@ -86,7 +108,7 @@ export default function StaffLoginPage() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter staff password"
+                    placeholder="Enter your password"
                     className="h-14 pl-11 text-lg border-2 focus:border-blue-500 rounded-xl"
                     required
                     disabled={isLoading}
@@ -96,7 +118,7 @@ export default function StaffLoginPage() {
 
               <Button
                 type="submit"
-                disabled={isLoading || !password}
+                disabled={isLoading || !username || !password}
                 className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-600 shadow-lg hover:shadow-xl transition-all disabled:opacity-50"
               >
                 {isLoading ? (
@@ -114,7 +136,7 @@ export default function StaffLoginPage() {
 
               <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 rounded-xl border border-blue-100">
                 <p className="text-sm text-gray-600 text-center">
-                  <span className="font-semibold text-gray-800">Demo Password:</span> staff2024
+                  <span className="font-semibold text-gray-800">Contact admin</span> to get your login credentials
                 </p>
               </div>
             </form>
