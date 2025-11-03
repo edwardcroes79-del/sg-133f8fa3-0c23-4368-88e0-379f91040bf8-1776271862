@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +18,8 @@ import {
   NotificationResult
 } from "@/lib/notifications";
 import { getPusherClient, PUSHER_CHANNEL, PUSHER_EVENTS } from "@/lib/pusher";
+import { Header } from "@/components/Header";
+import { isStaffAuthenticated, logoutStaff } from "@/lib/auth";
 
 export default function StaffPage() {
   const router = useRouter();
@@ -34,6 +35,21 @@ export default function StaffPage() {
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
+
+  useEffect(() => {
+    if (!isStaffAuthenticated()) {
+      router.push("/staff/login");
+    }
+  }, [router]);
+
+  const handleLogout = () => {
+    logoutStaff();
+    toast({
+      title: "Logged Out",
+      description: "You have been successfully logged out",
+    });
+    router.push("/staff/login");
+  };
 
   useEffect(() => {
     if (isNotificationSupported()) {
@@ -156,59 +172,79 @@ export default function StaffPage() {
     };
 
     loadRequests();
+    
+    // Primary polling mechanism (always active as reliable fallback)
     const interval = setInterval(loadRequests, 500);
     
+    // Attempt Pusher connection for enhanced real-time updates
     const pusher = getPusherClient();
     if (pusher) {
-      const channel = pusher.subscribe(PUSHER_CHANNEL);
-      
-      pusher.connection.bind("connected", () => {
-        setIsConnected(true);
-      });
-      
-      pusher.connection.bind("disconnected", () => {
-        setIsConnected(false);
-      });
-      
-      pusher.connection.bind("unavailable", () => {
-        setIsConnected(false);
-      });
-      
-      channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
-        const stored = storage.getRequests();
-        const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
-        const newPendingCount = sorted.filter((r) => r.status === "pending").length;
+      try {
+        const channel = pusher.subscribe(PUSHER_CHANNEL);
         
-        setCurrentPendingCount(newPendingCount);
-        setRequests(sorted);
-        setLastUpdate(new Date());
+        pusher.connection.bind("connected", () => {
+          setIsConnected(true);
+          if (process.env.NODE_ENV === "development") {
+            console.log("Pusher connected successfully");
+          }
+        });
         
-        if (newPendingCount > previousPendingCount.current) {
-          setPendingCountChanged(true);
-          setTimeout(() => setPendingCountChanged(false), 2000);
-          previousPendingCount.current = newPendingCount;
-        }
+        pusher.connection.bind("disconnected", () => {
+          setIsConnected(false);
+        });
         
-        if (notificationsEnabled) {
-          showNotification(
-            "New Service Request",
-            `Table ${data.tableNumber} - ${data.type}`
-          );
-          toast({
-            title: "New Request",
-            description: `Table ${data.tableNumber} needs ${data.type}`,
-          });
-        }
-      });
+        pusher.connection.bind("unavailable", () => {
+          setIsConnected(false);
+        });
+        
+        pusher.connection.bind("failed", () => {
+          setIsConnected(false);
+        });
+        
+        channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
+          const stored = storage.getRequests();
+          const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
+          const newPendingCount = sorted.filter((r) => r.status === "pending").length;
+          
+          setCurrentPendingCount(newPendingCount);
+          setRequests(sorted);
+          setLastUpdate(new Date());
+          
+          if (newPendingCount > previousPendingCount.current) {
+            setPendingCountChanged(true);
+            setTimeout(() => setPendingCountChanged(false), 2000);
+            previousPendingCount.current = newPendingCount;
+          }
+          
+          if (notificationsEnabled) {
+            showNotification(
+              "New Service Request",
+              `Table ${data.tableNumber} - ${data.type}`
+            );
+            toast({
+              title: "New Request",
+              description: `Table ${data.tableNumber} needs ${data.type}`,
+            });
+          }
+        });
 
-      return () => {
-        channel.unbind_all();
-        channel.unsubscribe();
-        pusher.connection.unbind_all();
-        clearInterval(interval);
-      };
+        return () => {
+          try {
+            channel.unbind_all();
+            channel.unsubscribe();
+            pusher.connection.unbind_all();
+          } catch (e) {
+            // Silently handle cleanup errors
+          }
+          clearInterval(interval);
+        };
+      } catch (error) {
+        // If Pusher setup fails, polling continues automatically
+        console.warn("Pusher setup failed, using polling mode");
+      }
     }
 
+    // Cleanup function when Pusher is not available
     return () => clearInterval(interval);
   }, [notificationsEnabled, toast]);
 
@@ -302,6 +338,7 @@ export default function StaffPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 relative overflow-hidden">
+      <Header isStaffAuthenticated={true} onLogout={handleLogout} />
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-20 left-10 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-float"></div>
         <div className="absolute top-40 right-10 w-72 h-72 bg-indigo-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-float" style={{ animationDelay: "1s" }}></div>
