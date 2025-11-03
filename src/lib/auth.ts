@@ -143,24 +143,31 @@ export const isAuthenticated = (requiredRole?: UserRole): boolean => {
   return true;
 };
 
-// Authenticate user
-export const authenticate = (username: string, password: string, role: UserRole): { success: boolean; error?: string } => {
+// Login user
+export const login = (username: string, password: string, role: UserRole): { success: boolean; error?: string } => {
   initializeUsers();
   const users = getUsers();
-  
+
   const user = users.find(
-    u => u.username.toLowerCase() === username.toLowerCase() && 
-         u.password === password &&
-         u.role === role
+    u => u.username.toLowerCase() === username.toLowerCase() &&
+         u.password === password
   );
-  
+
   if (!user) {
     return { success: false, error: "Invalid credentials" };
   }
-  
+
+  // Role-based access control
+  if (role === "super_admin" && user.role !== "super_admin") {
+    return { success: false, error: "Access denied. Only super admins can log in here." };
+  }
+  if (role === "staff" && user.role !== "staff" && user.role !== "super_admin") {
+      return { success: false, error: "Access denied. Only staff or admins can log in here." };
+  }
+
   const session = { user, role: user.role };
   localStorage.setItem(AUTH_KEY, JSON.stringify(session));
-  
+
   return { success: true };
 };
 
@@ -177,7 +184,7 @@ export const isStaffAuthenticated = (): boolean => {
 
 // Legacy function for backwards compatibility
 export const authenticateStaff = (password: string): boolean => {
-  const result = authenticate("staff", password, "staff");
+  const result = login("staff", password, "staff");
   return result.success;
 };
 
