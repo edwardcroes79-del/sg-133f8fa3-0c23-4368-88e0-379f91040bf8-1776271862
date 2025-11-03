@@ -1,13 +1,16 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Download, Printer, QrCode, Sparkles, CheckCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ArrowLeft, Download, Printer, QrCode, Sparkles, CheckCircle, ShieldCheck, AlertCircle } from "lucide-react";
 import { useRouter } from "next/router";
 import QRCodeLib from "qrcode";
 import { Header } from "@/components/Header";
+import { isAuthenticated } from "@/lib/auth";
 
 export default function QRCodesPage() {
   const router = useRouter();
@@ -15,12 +18,34 @@ export default function QRCodesPage() {
   const [qrCodes, setQrCodes] = useState<{ table: number; dataUrl: string }[]>([]);
   const [baseUrl, setBaseUrl] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+
+  useEffect(() => {
+    if (!isAuthenticated("super_admin")) {
+      router.push("/admin/login");
+      return;
+    }
+    setIsCheckingAuth(false);
+  }, [router]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       setBaseUrl(window.location.origin);
     }
   }, []);
+
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50 flex items-center justify-center">
+        <Card className="border-0 shadow-lg bg-white/95 backdrop-blur-sm">
+          <CardContent className="p-8 text-center">
+            <ShieldCheck className="w-12 h-12 text-purple-500 mx-auto mb-4 animate-pulse" />
+            <p className="text-lg text-gray-600">Verifying admin access...</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const generateQRCodes = async () => {
     setIsGenerating(true);
@@ -76,10 +101,16 @@ export default function QRCodesPage() {
 
       <div className="container relative z-10 mx-auto px-4 py-8">
         <div className="no-print mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <Button variant="ghost" onClick={() => router.push("/")} className="hover:bg-white/50">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Home
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" onClick={() => router.push("/admin/dashboard")} className="hover:bg-white/50">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Dashboard
+            </Button>
+            <Badge className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-0 px-4 py-2">
+              <ShieldCheck className="w-4 h-4 mr-2" />
+              Admin Only
+            </Badge>
+          </div>
           {qrCodes.length > 0 && (
             <div className="flex gap-2">
               <Button variant="outline" onClick={downloadAllQRCodes} className="bg-white/80 backdrop-blur-sm hover:bg-white">
@@ -95,6 +126,13 @@ export default function QRCodesPage() {
         </div>
 
         <div className="max-w-6xl mx-auto">
+          <Alert className="no-print mb-6 bg-amber-50 border-amber-200">
+            <AlertCircle className="h-4 w-4 text-amber-600" />
+            <AlertDescription className="text-amber-800">
+              <span className="font-semibold">Admin Access Required:</span> This page is protected and only accessible to super administrators.
+            </AlertDescription>
+          </Alert>
+
           <Card className="no-print mb-8 border-0 shadow-2xl overflow-hidden bg-white/95 backdrop-blur-sm">
             <div className="h-2 bg-gradient-to-r from-purple-500 via-pink-500 to-orange-500"></div>
             <CardHeader className="pb-6">
