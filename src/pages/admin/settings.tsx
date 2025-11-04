@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthenticated } from "@/lib/auth";
-import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus, ArrowLeft } from "lucide-react";
+import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus, ArrowLeft, Globe } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface RequestType {
@@ -37,6 +37,26 @@ interface SystemSettings {
     logoUrl: string;
   };
   sessionTimeout: number;
+  footer: {
+    businessName: string;
+    description: string;
+    email: string;
+    phone: string;
+    address: string;
+    socialMedia: {
+      facebook?: string;
+      twitter?: string;
+      instagram?: string;
+      linkedin?: string;
+    };
+    operatingHours: {
+      [key: string]: { open: string; close: string; closed?: boolean };
+    };
+    footerLinks: {
+      title: string;
+      links: { label: string; url: string }[];
+    }[];
+  };
 }
 
 const defaultSettings: SystemSettings = {
@@ -59,7 +79,25 @@ const defaultSettings: SystemSettings = {
     secondaryColor: "#E6C5B8",
     logoUrl: ""
   },
-  sessionTimeout: 30
+  sessionTimeout: 30,
+  footer: {
+    businessName: "Restaurant Name",
+    description: "Experience exceptional dining with our finest cuisine and service.",
+    email: "contact@restaurant.com",
+    phone: "+1 (555) 123-4567",
+    address: "123 Main Street, City, State 12345",
+    socialMedia: {},
+    operatingHours: {
+      Monday: { open: "11:00", close: "22:00" },
+      Tuesday: { open: "11:00", close: "22:00" },
+      Wednesday: { open: "11:00", close: "22:00" },
+      Thursday: { open: "11:00", close: "22:00" },
+      Friday: { open: "11:00", close: "23:00" },
+      Saturday: { open: "10:00", close: "23:00" },
+      Sunday: { open: "10:00", close: "21:00" }
+    },
+    footerLinks: []
+  }
 };
 
 const availableIcons = [
@@ -106,6 +144,7 @@ export default function AdminSettingsPage() {
     setIsSaving(true);
     setTimeout(() => {
       localStorage.setItem("system_settings", JSON.stringify(settings));
+      localStorage.setItem("footer_settings", JSON.stringify(settings.footer));
       setHasChanges(false);
       setIsSaving(false);
       toast({
@@ -189,6 +228,104 @@ export default function AdminSettingsPage() {
     setHasChanges(true);
   };
 
+  const updateFooter = (updates: Partial<SystemSettings["footer"]>) => {
+    setSettings({
+      ...settings,
+      footer: { ...settings.footer, ...updates }
+    });
+    setHasChanges(true);
+  };
+
+  const updateFooterSocialMedia = (updates: Partial<SystemSettings["footer"]["socialMedia"]>) => {
+    setSettings({
+      ...settings,
+      footer: {
+        ...settings.footer,
+        socialMedia: { ...settings.footer.socialMedia, ...updates }
+      }
+    });
+    setHasChanges(true);
+  };
+
+  const updateOperatingHours = (day: string, hours: { open: string; close: string; closed?: boolean }) => {
+    setSettings({
+      ...settings,
+      footer: {
+        ...settings.footer,
+        operatingHours: {
+          ...settings.footer.operatingHours,
+          [day]: hours
+        }
+      }
+    });
+    setHasChanges(true);
+  };
+
+  const addFooterLinkSection = () => {
+    setSettings({
+      ...settings,
+      footer: {
+        ...settings.footer,
+        footerLinks: [
+          ...settings.footer.footerLinks,
+          { title: "New Section", links: [] }
+        ]
+      }
+    });
+    setHasChanges(true);
+  };
+
+  const updateFooterLinkSection = (index: number, updates: Partial<{ title: string; links: { label: string; url: string }[] }>) => {
+    const newLinks = [...settings.footer.footerLinks];
+    newLinks[index] = { ...newLinks[index], ...updates };
+    setSettings({
+      ...settings,
+      footer: { ...settings.footer, footerLinks: newLinks }
+    });
+    setHasChanges(true);
+  };
+
+  const removeFooterLinkSection = (index: number) => {
+    setSettings({
+      ...settings,
+      footer: {
+        ...settings.footer,
+        footerLinks: settings.footer.footerLinks.filter((_, i) => i !== index)
+      }
+    });
+    setHasChanges(true);
+  };
+
+  const addLinkToSection = (sectionIndex: number) => {
+    const newLinks = [...settings.footer.footerLinks];
+    newLinks[sectionIndex].links.push({ label: "New Link", url: "#" });
+    setSettings({
+      ...settings,
+      footer: { ...settings.footer, footerLinks: newLinks }
+    });
+    setHasChanges(true);
+  };
+
+  const updateLinkInSection = (sectionIndex: number, linkIndex: number, updates: Partial<{ label: string; url: string }>) => {
+    const newLinks = [...settings.footer.footerLinks];
+    newLinks[sectionIndex].links[linkIndex] = { ...newLinks[sectionIndex].links[linkIndex], ...updates };
+    setSettings({
+      ...settings,
+      footer: { ...settings.footer, footerLinks: newLinks }
+    });
+    setHasChanges(true);
+  };
+
+  const removeLinkFromSection = (sectionIndex: number, linkIndex: number) => {
+    const newLinks = [...settings.footer.footerLinks];
+    newLinks[sectionIndex].links = newLinks[sectionIndex].links.filter((_, i) => i !== linkIndex);
+    setSettings({
+      ...settings,
+      footer: { ...settings.footer, footerLinks: newLinks }
+    });
+    setHasChanges(true);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-purple-50/30 to-pink-50/20">
       <Header />
@@ -265,6 +402,13 @@ export default function AdminSettingsPage() {
               >
                 <Palette className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
                 <span className="hidden sm:inline">Branding</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="footer" 
+                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white flex-shrink-0 text-xs sm:text-sm"
+              >
+                <Globe className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+                <span className="hidden sm:inline">Footer</span>
               </TabsTrigger>
             </TabsList>
           </div>
@@ -611,6 +755,253 @@ export default function AdminSettingsPage() {
                     />
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="footer" className="space-y-6">
+            <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
+                  <Globe className="w-5 h-5 text-purple-600" />
+                  Business Information
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm">Configure footer business details</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="footer-business-name" className="text-sm">Business Name</Label>
+                  <Input
+                    id="footer-business-name"
+                    value={settings.footer.businessName}
+                    onChange={(e) => updateFooter({ businessName: e.target.value })}
+                    placeholder="Your Restaurant Name"
+                    className="border-slate-300 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="footer-description" className="text-sm">Description</Label>
+                  <Textarea
+                    id="footer-description"
+                    value={settings.footer.description}
+                    onChange={(e) => updateFooter({ description: e.target.value })}
+                    placeholder="Brief description of your business"
+                    rows={3}
+                    className="border-slate-300 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="footer-email" className="text-sm">Email</Label>
+                    <Input
+                      id="footer-email"
+                      type="email"
+                      value={settings.footer.email}
+                      onChange={(e) => updateFooter({ email: e.target.value })}
+                      placeholder="contact@restaurant.com"
+                      className="border-slate-300 focus:border-purple-500"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="footer-phone" className="text-sm">Phone</Label>
+                    <Input
+                      id="footer-phone"
+                      type="tel"
+                      value={settings.footer.phone}
+                      onChange={(e) => updateFooter({ phone: e.target.value })}
+                      placeholder="+1 (555) 123-4567"
+                      className="border-slate-300 focus:border-purple-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="footer-address" className="text-sm">Address</Label>
+                  <Textarea
+                    id="footer-address"
+                    value={settings.footer.address}
+                    onChange={(e) => updateFooter({ address: e.target.value })}
+                    placeholder="123 Main Street, City, State 12345"
+                    rows={2}
+                    className="border-slate-300 focus:border-purple-500"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
+                  <Globe className="w-5 h-5 text-purple-600" />
+                  Social Media Links
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm">Add your social media profiles</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="facebook" className="text-sm">Facebook</Label>
+                  <Input
+                    id="facebook"
+                    value={settings.footer.socialMedia.facebook || ""}
+                    onChange={(e) => updateFooterSocialMedia({ facebook: e.target.value })}
+                    placeholder="https://facebook.com/yourpage"
+                    className="border-slate-300 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="twitter" className="text-sm">Twitter</Label>
+                  <Input
+                    id="twitter"
+                    value={settings.footer.socialMedia.twitter || ""}
+                    onChange={(e) => updateFooterSocialMedia({ twitter: e.target.value })}
+                    placeholder="https://twitter.com/yourhandle"
+                    className="border-slate-300 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="instagram" className="text-sm">Instagram</Label>
+                  <Input
+                    id="instagram"
+                    value={settings.footer.socialMedia.instagram || ""}
+                    onChange={(e) => updateFooterSocialMedia({ instagram: e.target.value })}
+                    placeholder="https://instagram.com/yourprofile"
+                    className="border-slate-300 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="linkedin" className="text-sm">LinkedIn</Label>
+                  <Input
+                    id="linkedin"
+                    value={settings.footer.socialMedia.linkedin || ""}
+                    onChange={(e) => updateFooterSocialMedia({ linkedin: e.target.value })}
+                    placeholder="https://linkedin.com/company/yourcompany"
+                    className="border-slate-300 focus:border-purple-500"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
+                  <Globe className="w-5 h-5 text-purple-600" />
+                  Operating Hours
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm">Set your weekly schedule</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {Object.entries(settings.footer.operatingHours).map(([day, hours]) => (
+                  <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="w-full sm:w-24 font-medium text-sm">{day}</div>
+                    <div className="flex items-center gap-2 flex-1">
+                      <Input
+                        type="time"
+                        value={hours.open}
+                        onChange={(e) => updateOperatingHours(day, { ...hours, open: e.target.value })}
+                        disabled={hours.closed}
+                        className="border-slate-300 text-sm"
+                      />
+                      <span className="text-slate-600">to</span>
+                      <Input
+                        type="time"
+                        value={hours.close}
+                        onChange={(e) => updateOperatingHours(day, { ...hours, close: e.target.value })}
+                        disabled={hours.closed}
+                        className="border-slate-300 text-sm"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={!hours.closed}
+                        onCheckedChange={(checked) => updateOperatingHours(day, { ...hours, closed: !checked })}
+                      />
+                      <span className="text-xs text-slate-600 whitespace-nowrap">Open</span>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
+                  <Globe className="w-5 h-5 text-purple-600" />
+                  Footer Link Sections
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm">Add custom link sections to your footer</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {settings.footer.footerLinks.map((section, sectionIndex) => (
+                  <div key={sectionIndex} className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <Input
+                        value={section.title}
+                        onChange={(e) => updateFooterLinkSection(sectionIndex, { title: e.target.value })}
+                        placeholder="Section Title"
+                        className="flex-1 border-slate-300 text-sm font-medium"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeFooterLinkSection(sectionIndex)}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+
+                    <div className="space-y-2">
+                      {section.links.map((link, linkIndex) => (
+                        <div key={linkIndex} className="flex gap-2">
+                          <Input
+                            value={link.label}
+                            onChange={(e) => updateLinkInSection(sectionIndex, linkIndex, { label: e.target.value })}
+                            placeholder="Link Label"
+                            className="flex-1 border-slate-300 text-sm"
+                          />
+                          <Input
+                            value={link.url}
+                            onChange={(e) => updateLinkInSection(sectionIndex, linkIndex, { url: e.target.value })}
+                            placeholder="URL"
+                            className="flex-1 border-slate-300 text-sm"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeLinkFromSection(sectionIndex, linkIndex)}
+                            className="text-red-600 hover:text-red-700"
+                          >
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => addLinkToSection(sectionIndex)}
+                      className="w-full"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Link
+                    </Button>
+                  </div>
+                ))}
+
+                <Button
+                  onClick={addFooterLinkSection}
+                  className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Link Section
+                </Button>
               </CardContent>
             </Card>
           </TabsContent>
