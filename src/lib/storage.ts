@@ -1,4 +1,3 @@
-
 export interface Request {
   id: string;
   tableNumber: string;
@@ -6,6 +5,14 @@ export interface Request {
   note: string;
   status: "pending" | "accepted" | "resolved";
   timestamp: number;
+}
+
+export interface RequestType {
+  id: string;
+  label: string;
+  icon: string;
+  enabled: boolean;
+  isDefault: boolean;
 }
 
 const STORAGE_KEY = "waiterRequests";
@@ -54,4 +61,26 @@ export const storage = {
     if (typeof window === "undefined") return;
     localStorage.setItem(STORAGE_KEY, "[]");
   },
+
+  getEnabledRequestTypes: (): RequestType[] => {
+    if (typeof window === "undefined") return [];
+    try {
+      const settingsData = localStorage.getItem("system_settings");
+      if (!settingsData) {
+        return [
+          { id: "water", label: "Water", icon: "💧", enabled: true, isDefault: true },
+          { id: "bill", label: "Bill", icon: "💳", enabled: true, isDefault: true },
+          { id: "assistance", label: "Assistance", icon: "🔔", enabled: true, isDefault: true }
+        ];
+      }
+      const settings = JSON.parse(settingsData);
+      return settings.requestTypes?.filter((rt: RequestType) => rt.enabled) || [];
+    } catch {
+      return [
+        { id: "water", label: "Water", icon: "💧", enabled: true, isDefault: true },
+        { id: "bill", label: "Bill", icon: "💳", enabled: true, isDefault: true },
+        { id: "assistance", label: "Assistance", icon: "🔔", enabled: true, isDefault: true }
+      ];
+    }
+  }
 };

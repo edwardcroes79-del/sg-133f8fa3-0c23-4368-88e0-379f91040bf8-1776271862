@@ -9,19 +9,23 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthenticated } from "@/lib/auth";
-import { Settings, Save, Building2, Bell, Users, Table2, Palette } from "lucide-react";
+import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+
+interface RequestType {
+  id: string;
+  label: string;
+  icon: string;
+  enabled: boolean;
+  isDefault: boolean;
+}
 
 interface SystemSettings {
   restaurantName: string;
   restaurantDescription: string;
   defaultStaffPassword: string;
   tableCount: number;
-  requestTypes: {
-    water: { enabled: boolean; label: string; icon: string };
-    bill: { enabled: boolean; label: string; icon: string };
-    assistance: { enabled: boolean; label: string; icon: string };
-  };
+  requestTypes: RequestType[];
   notifications: {
     soundEnabled: boolean;
     pushEnabled: boolean;
@@ -40,11 +44,11 @@ const defaultSettings: SystemSettings = {
   restaurantDescription: "Professional restaurant service management",
   defaultStaffPassword: "staff123",
   tableCount: 20,
-  requestTypes: {
-    water: { enabled: true, label: "Water", icon: "💧" },
-    bill: { enabled: true, label: "Bill", icon: "💳" },
-    assistance: { enabled: true, label: "Assistance", icon: "🔔" }
-  },
+  requestTypes: [
+    { id: "water", label: "Water", icon: "💧", enabled: true, isDefault: true },
+    { id: "bill", label: "Bill", icon: "💳", enabled: true, isDefault: true },
+    { id: "assistance", label: "Assistance", icon: "🔔", enabled: true, isDefault: true }
+  ],
   notifications: {
     soundEnabled: true,
     pushEnabled: true,
@@ -58,12 +62,20 @@ const defaultSettings: SystemSettings = {
   sessionTimeout: 30
 };
 
+const availableIcons = [
+  "🍽️", "🥤", "🍺", "🍷", "☕", "🍕", "🍔", "🍰", "🧂", "🔥",
+  "❄️", "📋", "📝", "✅", "🔔", "💳", "💧", "🎵", "📱", "👨‍🍳",
+  "🧹", "🚪", "🪑", "🛎️", "⏰", "🎉", "🎁", "📸", "🌡️", "💡"
+];
+
 export default function AdminSettingsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [settings, setSettings] = useState<SystemSettings>(defaultSettings);
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+  const [newRequestType, setNewRequestType] = useState({ label: "", icon: "🍽️" });
+  const [showIconPicker, setShowIconPicker] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated("super_admin")) {
@@ -99,15 +111,57 @@ export default function AdminSettingsPage() {
     setHasChanges(true);
   };
 
-  const updateRequestType = (type: keyof SystemSettings["requestTypes"], updates: Partial<SystemSettings["requestTypes"]["water"]>) => {
+  const updateRequestType = (id: string, updates: Partial<RequestType>) => {
     setSettings({
       ...settings,
-      requestTypes: {
-        ...settings.requestTypes,
-        [type]: { ...settings.requestTypes[type], ...updates }
-      }
+      requestTypes: settings.requestTypes.map(rt => 
+        rt.id === id ? { ...rt, ...updates } : rt
+      )
     });
     setHasChanges(true);
+  };
+
+  const addCustomRequestType = () => {
+    if (!newRequestType.label.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a label for the request type",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const customId = `custom_${Date.now()}`;
+    const newType: RequestType = {
+      id: customId,
+      label: newRequestType.label.trim(),
+      icon: newRequestType.icon,
+      enabled: true,
+      isDefault: false
+    };
+
+    setSettings({
+      ...settings,
+      requestTypes: [...settings.requestTypes, newType]
+    });
+    setNewRequestType({ label: "", icon: "🍽️" });
+    setHasChanges(true);
+    toast({
+      title: "Request type added",
+      description: `"${newType.label}" has been added to available request types.`
+    });
+  };
+
+  const removeRequestType = (id: string) => {
+    setSettings({
+      ...settings,
+      requestTypes: settings.requestTypes.filter(rt => rt.id !== id)
+    });
+    setHasChanges(true);
+    toast({
+      title: "Request type removed",
+      description: "The custom request type has been removed."
+    });
   };
 
   const updateNotifications = (updates: Partial<SystemSettings["notifications"]>) => {
@@ -161,6 +215,10 @@ export default function AdminSettingsPage() {
             <TabsTrigger value="general" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
               <Building2 className="w-4 h-4 mr-2" />
               General
+            </TabsTrigger>
+            <TabsTrigger value="requests" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
+              <ListPlus className="w-4 h-4 mr-2" />
+              Request Types
             </TabsTrigger>
             <TabsTrigger value="tables" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
               <Table2 className="w-4 h-4 mr-2" />
@@ -249,6 +307,118 @@ export default function AdminSettingsPage() {
             </Card>
           </TabsContent>
 
+          <TabsContent value="requests" className="space-y-6">
+            <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ListPlus className="w-5 h-5 text-purple-600" />
+                  Custom Request Types
+                </CardTitle>
+                <CardDescription>Add and manage custom request types for your restaurant</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm text-slate-600">Current Request Types</h4>
+                  <div className="space-y-3">
+                    {settings.requestTypes.map((requestType) => (
+                      <div key={requestType.id} className="flex items-center justify-between p-4 rounded-lg bg-slate-50 border border-slate-200 hover:border-purple-300 transition-colors">
+                        <div className="flex items-center gap-3 flex-1">
+                          <span className="text-2xl">{requestType.icon}</span>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <Input
+                                value={requestType.label}
+                                onChange={(e) => updateRequestType(requestType.id, { label: e.target.value })}
+                                className="max-w-xs border-slate-300"
+                                disabled={requestType.isDefault}
+                              />
+                              {requestType.isDefault && (
+                                <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full">Default</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <Switch
+                            checked={requestType.enabled}
+                            onCheckedChange={(checked) => updateRequestType(requestType.id, { enabled: checked })}
+                          />
+                          {!requestType.isDefault && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => removeRequestType(requestType.id)}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-6 border-t border-slate-200">
+                  <h4 className="font-medium text-sm text-slate-600 mb-4">Add New Request Type</h4>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-[auto_1fr_auto] gap-3">
+                      <div className="relative">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-16 h-16 text-3xl p-0 border-2 hover:border-purple-500"
+                          onClick={() => setShowIconPicker(!showIconPicker)}
+                        >
+                          {newRequestType.icon}
+                        </Button>
+                        {showIconPicker && (
+                          <div className="absolute top-full left-0 mt-2 p-3 bg-white border-2 border-slate-200 rounded-lg shadow-xl z-50 grid grid-cols-6 gap-2 max-w-xs">
+                            {availableIcons.map((icon) => (
+                              <button
+                                key={icon}
+                                type="button"
+                                className="w-10 h-10 flex items-center justify-center text-2xl hover:bg-purple-100 rounded transition-colors"
+                                onClick={() => {
+                                  setNewRequestType({ ...newRequestType, icon });
+                                  setShowIconPicker(false);
+                                }}
+                              >
+                                {icon}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <Input
+                        value={newRequestType.label}
+                        onChange={(e) => setNewRequestType({ ...newRequestType, label: e.target.value })}
+                        placeholder="e.g., Extra Napkins, Menu, Dessert Menu..."
+                        className="border-slate-300 focus:border-purple-500"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addCustomRequestType();
+                          }
+                        }}
+                      />
+                      <Button
+                        onClick={addCustomRequestType}
+                        className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+                      >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Type
+                      </Button>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Click the icon to choose from available options. Custom request types can be enabled/disabled or removed at any time.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="tables" className="space-y-6">
             <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
               <CardHeader>
@@ -256,7 +426,7 @@ export default function AdminSettingsPage() {
                   <Table2 className="w-5 h-5 text-purple-600" />
                   Table Configuration
                 </CardTitle>
-                <CardDescription>Manage table settings and request types</CardDescription>
+                <CardDescription>Manage table settings</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
@@ -271,30 +441,6 @@ export default function AdminSettingsPage() {
                     className="border-slate-300 focus:border-purple-500 focus:ring-purple-500"
                   />
                   <p className="text-xs text-slate-500">QR codes will be generated for this many tables</p>
-                </div>
-
-                <div className="pt-4 border-t">
-                  <h4 className="font-medium mb-4">Request Types</h4>
-                  <div className="space-y-4">
-                    {Object.entries(settings.requestTypes).map(([key, value]) => (
-                      <div key={key} className="flex items-center justify-between p-4 rounded-lg bg-slate-50 border border-slate-200">
-                        <div className="flex items-center gap-3 flex-1">
-                          <span className="text-2xl">{value.icon}</span>
-                          <div className="flex-1">
-                            <Input
-                              value={value.label}
-                              onChange={(e) => updateRequestType(key as keyof SystemSettings["requestTypes"], { label: e.target.value })}
-                              className="max-w-xs border-slate-300"
-                            />
-                          </div>
-                        </div>
-                        <Switch
-                          checked={value.enabled}
-                          onCheckedChange={(checked) => updateRequestType(key as keyof SystemSettings["requestTypes"], { enabled: checked })}
-                        />
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </CardContent>
             </Card>
