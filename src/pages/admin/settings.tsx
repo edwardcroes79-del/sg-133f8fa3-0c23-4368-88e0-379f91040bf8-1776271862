@@ -391,49 +391,57 @@ export default function AdminSettingsPage() {
                 <div className="pt-6 border-t border-slate-200">
                   <h4 className="font-medium text-sm text-slate-600 mb-4">Add New Request Type</h4>
                   <div className="space-y-4">
-                    <div className="flex flex-col sm:grid sm:grid-cols-[auto_1fr_auto] gap-3">
-                      <div className="relative self-start">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-16 h-16 text-3xl p-0 border-2 hover:border-purple-500"
-                          onClick={() => setShowIconPicker(!showIconPicker)}
-                        >
-                          {newRequestType.icon}
-                        </Button>
-                        {showIconPicker && (
-                          <div className="absolute top-full left-0 mt-2 p-3 bg-white border-2 border-slate-200 rounded-lg shadow-xl z-50 grid grid-cols-6 gap-2 max-w-xs">
-                            {availableIcons.map((icon) => (
-                              <button
-                                key={icon}
-                                type="button"
-                                className="w-10 h-10 flex items-center justify-center text-2xl hover:bg-purple-100 rounded transition-colors"
-                                onClick={() => {
-                                  setNewRequestType({ ...newRequestType, icon });
-                                  setShowIconPicker(false);
-                                }}
-                              >
-                                {icon}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-col sm:flex-row gap-3">
+                        <div className="relative">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full sm:w-16 h-16 text-3xl p-0 border-2 hover:border-purple-500"
+                            onClick={() => setShowIconPicker(!showIconPicker)}
+                          >
+                            {newRequestType.icon}
+                          </Button>
+                          {showIconPicker && (
+                            <>
+                              <div 
+                                className="fixed inset-0 z-40 sm:hidden" 
+                                onClick={() => setShowIconPicker(false)}
+                              />
+                              <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:translate-y-0 sm:mt-2 p-4 sm:p-3 bg-white border-2 border-slate-200 rounded-lg shadow-xl z-50 grid grid-cols-5 sm:grid-cols-6 gap-3 sm:gap-2 max-h-[70vh] sm:max-h-none overflow-y-auto sm:max-w-xs">
+                                {availableIcons.map((icon) => (
+                                  <button
+                                    key={icon}
+                                    type="button"
+                                    className="w-full aspect-square sm:w-10 sm:h-10 flex items-center justify-center text-3xl sm:text-2xl hover:bg-purple-100 active:bg-purple-200 rounded transition-colors touch-manipulation"
+                                    onClick={() => {
+                                      setNewRequestType({ ...newRequestType, icon });
+                                      setShowIconPicker(false);
+                                    }}
+                                  >
+                                    {icon}
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                        <Input
+                          value={newRequestType.label}
+                          onChange={(e) => setNewRequestType({ ...newRequestType, label: e.target.value })}
+                          placeholder="e.g., Extra Napkins, Menu..."
+                          className="border-slate-300 focus:border-purple-500 text-sm flex-1"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              addCustomRequestType();
+                            }
+                          }}
+                        />
                       </div>
-                      <Input
-                        value={newRequestType.label}
-                        onChange={(e) => setNewRequestType({ ...newRequestType, label: e.target.value })}
-                        placeholder="e.g., Extra Napkins, Menu..."
-                        className="border-slate-300 focus:border-purple-500 text-sm"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            addCustomRequestType();
-                          }
-                        }}
-                      />
                       <Button
                         onClick={addCustomRequestType}
-                        className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white w-full sm:w-auto"
+                        className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white w-full"
                       >
                         <Plus className="w-4 h-4 mr-2" />
                         Add Type
