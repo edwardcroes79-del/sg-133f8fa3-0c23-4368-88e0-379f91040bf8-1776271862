@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -26,7 +25,9 @@ export function Header({ isStaffAuthenticated, onLogout }: HeaderProps) {
 
   const handleNavClick = (href: string) => {
     setMobileMenuOpen(false);
-    router.push(href);
+    if (href && typeof href === "string") {
+      router.push(href);
+    }
   };
 
   return (

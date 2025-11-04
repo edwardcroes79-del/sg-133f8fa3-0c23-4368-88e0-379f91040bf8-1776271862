@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthenticated } from "@/lib/auth";
-import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus } from "lucide-react";
+import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface RequestType {
@@ -194,6 +194,15 @@ export default function AdminSettingsPage() {
       <Header />
       
       <main className="container mx-auto px-4 py-8 max-w-6xl">
+        <Button 
+          variant="ghost" 
+          onClick={() => router.push("/admin/dashboard")} 
+          className="mb-6 hover:bg-white/50"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to Dashboard
+        </Button>
+        
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl shadow-lg">
