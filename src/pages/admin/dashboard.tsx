@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { Button } from "@/components/ui/button";
@@ -48,12 +47,11 @@ export default function AdminDashboardPage() {
     },
     {
       title: "System Settings",
-      description: "Configure system preferences",
+      description: "Configure system preferences and branding",
       icon: Settings,
       color: "from-emerald-500 to-teal-500",
       hoverColor: "hover:from-emerald-600 hover:to-teal-600",
-      href: "#",
-      disabled: true,
+      href: "/admin/settings",
     },
   ];
 
