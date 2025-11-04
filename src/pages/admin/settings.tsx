@@ -86,9 +86,19 @@ export default function AdminSettingsPage() {
     const savedSettings = localStorage.getItem("system_settings");
     if (savedSettings) {
       try {
-        setSettings(JSON.parse(savedSettings));
+        const parsed = JSON.parse(savedSettings);
+        // Ensure requestTypes is always an array
+        const validatedSettings: SystemSettings = {
+          ...defaultSettings,
+          ...parsed,
+          requestTypes: Array.isArray(parsed.requestTypes) 
+            ? parsed.requestTypes 
+            : defaultSettings.requestTypes
+        };
+        setSettings(validatedSettings);
       } catch (e) {
         console.error("Failed to load settings:", e);
+        setSettings(defaultSettings);
       }
     }
   }, [router]);

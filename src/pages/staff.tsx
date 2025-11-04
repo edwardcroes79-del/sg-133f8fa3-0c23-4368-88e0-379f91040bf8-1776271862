@@ -570,7 +570,7 @@ export default function StaffPage() {
                 const age = getRequestAge(request.timestamp);
                 const isUrgent = request.status === "pending" && age > 5;
                 const typeInfo = getRequestTypeInfo(request.type);
-                const RequestIcon = !typeInfo.isEmoji ? typeInfo.icon as typeof Sparkles : null;
+                const RequestIcon = !typeInfo.isEmoji ? typeInfo.icon as React.ElementType : null;
                 
                 return (
                   <Card 
@@ -590,7 +590,7 @@ export default function StaffPage() {
                                 "bg-gradient-to-br from-orange-400 to-pink-500"
                               }`}>
                                 {typeInfo.isEmoji ? (
-                                  <span className="text-2xl">{typeInfo.icon}</span>
+                                  <span className="text-2xl">{typeInfo.icon as string}</span>
                                 ) : RequestIcon && (
                                   <RequestIcon className="w-6 h-6 text-white" />
                                 )}
