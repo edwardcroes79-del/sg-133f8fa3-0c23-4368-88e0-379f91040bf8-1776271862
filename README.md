@@ -327,3 +327,69 @@ MIT License - Feel free to use in your restaurant!
 ## Support
 
 For issues or questions, please contact support or create an issue in the repository.
+
+---
+
+## 🚀 Deployment
+
+This app is ready to deploy to Vercel with zero configuration!
+
+### Quick Deploy (5 minutes)
+
+1. Push your code to GitHub
+2. Go to [vercel.com](https://vercel.com) and sign in with GitHub
+3. Click "Import Project" and select your repository
+4. Add environment variables (Pusher credentials)
+5. Click "Deploy"
+
+**📖 Detailed deployment guide**: See [DEPLOYMENT.md](./DEPLOYMENT.md) for complete step-by-step instructions.
+
+### Environment Variables Required
+
+Add these in Vercel dashboard (Settings → Environment Variables):
+
+```
+NEXT_PUBLIC_PUSHER_KEY=7d17fee83936259f037a
+NEXT_PUBLIC_PUSHER_CLUSTER=eu
+PUSHER_APP_ID=1548554
+PUSHER_SECRET=4b673f08bf16c837b4cb
+```
+
+### Deployment Checklist
+
+- [ ] Push code to GitHub
+- [ ] Create Vercel account
+- [ ] Import project to Vercel
+- [ ] Add environment variables
+- [ ] Deploy and test
+- [ ] Change default passwords
+- [ ] Set up custom domain (optional)
+
+**Your app will be live at**: `https://your-project-name.vercel.app`
+
+---
+
+## 📊 Post-Deployment
+
+After deployment:
+
+1. **Change Default Passwords** (Security!)
+   - Admin: admin / admin123 → Change immediately
+   - Staff: staff / staff123 → Change immediately
+
+2. **Generate QR Codes**
+   - Go to Admin Dashboard → QR Codes
+   - Generate codes for each table
+   - Print and place on tables
+
+3. **Train Your Staff**
+   - Show them the staff dashboard
+   - Explain how to accept/resolve requests
+   - Test the notification system
+
+4. **Monitor Usage**
+   - Check Vercel analytics
+   - Monitor Pusher usage in Pusher dashboard
+   - Gather feedback from staff
+
+---
