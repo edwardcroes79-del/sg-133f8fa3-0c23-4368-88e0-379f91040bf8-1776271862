@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthenticated } from "@/lib/auth";
-import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus, ArrowLeft, Globe } from "lucide-react";
+import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus, ArrowLeft, Globe, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface RequestType {
