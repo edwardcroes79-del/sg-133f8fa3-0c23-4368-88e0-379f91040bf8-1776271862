@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ArrowLeft, Check, X, Clock, Bell, BellOff, AlertCircle, CheckCircle, Volume2, Droplets, Receipt, HandHelping, Sparkles } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
-import { storage, Request } from "@/lib/storage";
+import { storage, Request, RequestType } from "@/lib/storage";
 import { 
   playNotificationSound, 
   requestBrowserNotification, 
@@ -33,6 +33,7 @@ export default function StaffPage() {
   const [currentPendingCount, setCurrentPendingCount] = useState(0);
   const [isConnected, setIsConnected] = useState(false);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
 
@@ -41,6 +42,11 @@ export default function StaffPage() {
       router.push("/staff/login");
     }
   }, [router]);
+
+  useEffect(() => {
+    const loadedTypes = storage.getEnabledRequestTypes();
+    setRequestTypes(loadedTypes);
+  }, []);
 
   const handleLogout = () => {
     logoutStaff();
@@ -321,17 +327,26 @@ export default function StaffPage() {
     return `${minutes}m ago`;
   };
 
-  const getRequestIcon = (type: string) => {
-    switch (type) {
-      case "water":
-        return Droplets;
-      case "bill":
-        return Receipt;
-      case "assistance":
-        return HandHelping;
-      default:
-        return Sparkles;
+  const getRequestTypeInfo = (typeLabel: string) => {
+    const requestType = requestTypes.find(rt => rt.label === typeLabel);
+    
+    if (requestType && !requestType.isDefault) {
+      return {
+        icon: requestType.icon,
+        isEmoji: true
+      };
     }
+    
+    const iconMap: Record<string, typeof Droplets> = {
+      "Water": Droplets,
+      "Bill": Receipt,
+      "Assistance": HandHelping
+    };
+    
+    return {
+      icon: iconMap[typeLabel] || Sparkles,
+      isEmoji: false
+    };
   };
 
   const isIOS = typeof window !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -554,7 +569,8 @@ export default function StaffPage() {
               filteredRequests.map((request) => {
                 const age = getRequestAge(request.timestamp);
                 const isUrgent = request.status === "pending" && age > 5;
-                const RequestIcon = getRequestIcon(request.type);
+                const typeInfo = getRequestTypeInfo(request.type);
+                const RequestIcon = !typeInfo.isEmoji ? typeInfo.icon as typeof Sparkles : null;
                 
                 return (
                   <Card 
@@ -573,7 +589,11 @@ export default function StaffPage() {
                                 request.status === "accepted" ? "bg-gradient-to-br from-blue-400 to-indigo-500" :
                                 "bg-gradient-to-br from-orange-400 to-pink-500"
                               }`}>
-                                <RequestIcon className="w-6 h-6 text-white" />
+                                {typeInfo.isEmoji ? (
+                                  <span className="text-2xl">{typeInfo.icon}</span>
+                                ) : RequestIcon && (
+                                  <RequestIcon className="w-6 h-6 text-white" />
+                                )}
                               </div>
                               <div className="text-2xl sm:text-3xl font-bold text-gray-900">
                                 Table {request.tableNumber}

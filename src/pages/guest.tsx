@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Droplets, Receipt, HandHelping, Send, Check, Sparkles } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
-import { storage, Request } from "@/lib/storage";
+import { storage, Request, RequestType } from "@/lib/storage";
 import { PUSHER_EVENTS } from "@/lib/pusher";
 import { Header } from "@/components/Header";
 
@@ -20,30 +20,35 @@ export default function GuestPage() {
   const [note, setNote] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [currentRequest, setCurrentRequest] = useState<Request | null>(null);
+  const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
 
-  const requestTypes = [
-    { 
-      id: "water", 
-      label: "Water", 
-      icon: Droplets, 
-      gradient: "from-blue-400 to-cyan-500",
-      bgGradient: "from-blue-50 to-cyan-50"
-    },
-    { 
-      id: "bill", 
-      label: "Bill", 
-      icon: Receipt, 
-      gradient: "from-green-400 to-emerald-500",
-      bgGradient: "from-green-50 to-emerald-50"
-    },
-    { 
-      id: "assistance", 
-      label: "Assistance", 
-      icon: HandHelping, 
-      gradient: "from-purple-400 to-pink-500",
-      bgGradient: "from-purple-50 to-pink-50"
-    },
-  ];
+  const getIconComponent = (id: string) => {
+    const iconMap: Record<string, typeof Droplets> = {
+      water: Droplets,
+      bill: Receipt,
+      assistance: HandHelping
+    };
+    return iconMap[id] || HandHelping;
+  };
+
+  const getGradients = (index: number) => {
+    const gradients = [
+      { gradient: "from-blue-400 to-cyan-500", bgGradient: "from-blue-50 to-cyan-50" },
+      { gradient: "from-green-400 to-emerald-500", bgGradient: "from-green-50 to-emerald-50" },
+      { gradient: "from-purple-400 to-pink-500", bgGradient: "from-purple-50 to-pink-50" },
+      { gradient: "from-orange-400 to-red-500", bgGradient: "from-orange-50 to-red-50" },
+      { gradient: "from-indigo-400 to-blue-500", bgGradient: "from-indigo-50 to-blue-50" },
+      { gradient: "from-pink-400 to-rose-500", bgGradient: "from-pink-50 to-rose-50" },
+      { gradient: "from-teal-400 to-cyan-500", bgGradient: "from-teal-50 to-cyan-50" },
+      { gradient: "from-amber-400 to-yellow-500", bgGradient: "from-amber-50 to-yellow-50" }
+    ];
+    return gradients[index % gradients.length];
+  };
+
+  useEffect(() => {
+    const loadedTypes = storage.getEnabledRequestTypes();
+    setRequestTypes(loadedTypes);
+  }, []);
 
   useEffect(() => {
     if (router.isReady && router.query.table) {
@@ -83,10 +88,13 @@ export default function GuestPage() {
   const handleSubmit = async () => {
     if (!tableNumber || !selectedType) return;
 
+    const selectedRequestType = requestTypes.find(rt => rt.id === selectedType);
+    const requestLabel = selectedRequestType?.label || selectedType;
+
     const newRequest: Request = {
       id: Date.now().toString(),
       tableNumber,
-      type: selectedType,
+      type: requestLabel,
       note,
       status: "pending",
       timestamp: Date.now(),
@@ -265,9 +273,10 @@ export default function GuestPage() {
 
               <div className="space-y-4">
                 <Label className="text-base font-semibold text-gray-700">What do you need?</Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {requestTypes.map((type) => {
-                    const Icon = type.icon;
+                <div className={`grid gap-4 ${requestTypes.length <= 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'}`}>
+                  {requestTypes.map((type, index) => {
+                    const Icon = getIconComponent(type.id);
+                    const { gradient, bgGradient } = getGradients(index);
                     const isSelected = selectedType === type.id;
                     return (
                       <button
@@ -275,16 +284,20 @@ export default function GuestPage() {
                         onClick={() => setSelectedType(type.id)}
                         className={`group relative p-6 rounded-2xl border-2 transition-all duration-300 ${
                           isSelected
-                            ? `border-transparent bg-gradient-to-br ${type.bgGradient} shadow-lg scale-105`
+                            ? `border-transparent bg-gradient-to-br ${bgGradient} shadow-lg scale-105`
                             : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-md"
                         }`}
                       >
                         <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 transition-all duration-300 ${
                           isSelected 
-                            ? `bg-gradient-to-br ${type.gradient} shadow-lg` 
+                            ? `bg-gradient-to-br ${gradient} shadow-lg` 
                             : "bg-gray-100 group-hover:bg-gray-200"
                         }`}>
-                          <Icon className={`w-8 h-8 ${isSelected ? "text-white" : "text-gray-600"}`} />
+                          {type.isDefault ? (
+                            <Icon className={`w-8 h-8 ${isSelected ? "text-white" : "text-gray-600"}`} />
+                          ) : (
+                            <span className={`text-3xl ${isSelected ? "drop-shadow-lg" : ""}`}>{type.icon}</span>
+                          )}
                         </div>
                         <p className={`text-base font-semibold text-center ${
                           isSelected ? "text-gray-900" : "text-gray-600"
