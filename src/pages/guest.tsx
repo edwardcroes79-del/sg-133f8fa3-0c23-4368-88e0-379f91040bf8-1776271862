@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { storage, Request, RequestType } from "@/lib/storage";
 import { PUSHER_EVENTS } from "@/lib/pusher";
 import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 
 export default function GuestPage() {
   const router = useRouter();
@@ -344,6 +345,7 @@ export default function GuestPage() {
           </Card>
         </div>
       </div>
+      <Footer />
     </div>
   );
 }

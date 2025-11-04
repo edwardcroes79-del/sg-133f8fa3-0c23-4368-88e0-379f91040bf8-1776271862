@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Users, Bell, QrCode, Smartphone, Sparkles, Zap, CheckCircle, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/router";
 import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 
 export default function HomePage() {
   const router = useRouter();
@@ -244,6 +244,7 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+      <Footer />
     </div>
   );
 }

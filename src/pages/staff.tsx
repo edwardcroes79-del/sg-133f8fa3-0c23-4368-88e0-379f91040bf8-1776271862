@@ -19,6 +19,7 @@ import {
 } from "@/lib/notifications";
 import { getPusherClient, PUSHER_CHANNEL, PUSHER_EVENTS } from "@/lib/pusher";
 import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { isStaffAuthenticated, logoutStaff } from "@/lib/auth";
 
 export default function StaffPage() {
@@ -670,6 +671,7 @@ export default function StaffPage() {
           </div>
         </div>
       </div>
+      <Footer />
     </div>
   );
 }
