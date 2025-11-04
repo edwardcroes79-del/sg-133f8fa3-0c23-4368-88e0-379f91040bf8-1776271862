@@ -87,7 +87,6 @@ export default function AdminSettingsPage() {
     if (savedSettings) {
       try {
         const parsed = JSON.parse(savedSettings);
-        // Ensure requestTypes is always an array
         const validatedSettings: SystemSettings = {
           ...defaultSettings,
           ...parsed,
@@ -195,16 +194,16 @@ export default function AdminSettingsPage() {
       <Header />
       
       <main className="container mx-auto px-4 py-8 max-w-6xl">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl shadow-lg">
               <Settings className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+              <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
                 System Settings
               </h1>
-              <p className="text-slate-600 text-sm">Configure your restaurant management system</p>
+              <p className="text-slate-600 text-xs sm:text-sm">Configure your restaurant management system</p>
             </div>
           </div>
           
@@ -212,7 +211,7 @@ export default function AdminSettingsPage() {
             <Button
               onClick={handleSave}
               disabled={isSaving}
-              className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white shadow-lg hover:shadow-xl transition-all"
+              className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white shadow-lg hover:shadow-xl transition-all w-full sm:w-auto"
             >
               <Save className="w-4 h-4 mr-2" />
               {isSaving ? "Saving..." : "Save Changes"}
@@ -221,41 +220,58 @@ export default function AdminSettingsPage() {
         </div>
 
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="bg-white/80 backdrop-blur-sm border border-slate-200 shadow-sm">
-            <TabsTrigger value="general" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
-              <Building2 className="w-4 h-4 mr-2" />
-              General
-            </TabsTrigger>
-            <TabsTrigger value="requests" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
-              <ListPlus className="w-4 h-4 mr-2" />
-              Request Types
-            </TabsTrigger>
-            <TabsTrigger value="tables" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
-              <Table2 className="w-4 h-4 mr-2" />
-              Tables
-            </TabsTrigger>
-            <TabsTrigger value="notifications" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
-              <Bell className="w-4 h-4 mr-2" />
-              Notifications
-            </TabsTrigger>
-            <TabsTrigger value="branding" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white">
-              <Palette className="w-4 h-4 mr-2" />
-              Branding
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+            <TabsList className="bg-white/80 backdrop-blur-sm border border-slate-200 shadow-sm inline-flex w-full sm:w-auto min-w-max">
+              <TabsTrigger 
+                value="general" 
+                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white flex-shrink-0 text-xs sm:text-sm"
+              >
+                <Building2 className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+                <span className="hidden sm:inline">General</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="requests" 
+                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white flex-shrink-0 text-xs sm:text-sm"
+              >
+                <ListPlus className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+                <span className="hidden sm:inline">Requests</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="tables" 
+                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white flex-shrink-0 text-xs sm:text-sm"
+              >
+                <Table2 className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+                <span className="hidden sm:inline">Tables</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="notifications" 
+                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white flex-shrink-0 text-xs sm:text-sm"
+              >
+                <Bell className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+                <span className="hidden sm:inline">Alerts</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="branding" 
+                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-500 data-[state=active]:text-white flex-shrink-0 text-xs sm:text-sm"
+              >
+                <Palette className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+                <span className="hidden sm:inline">Branding</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="general" className="space-y-6">
             <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <Building2 className="w-5 h-5 text-purple-600" />
                   Restaurant Information
                 </CardTitle>
-                <CardDescription>Basic information about your restaurant</CardDescription>
+                <CardDescription className="text-xs sm:text-sm">Basic information about your restaurant</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="restaurant-name">Restaurant Name</Label>
+                  <Label htmlFor="restaurant-name" className="text-sm">Restaurant Name</Label>
                   <Input
                     id="restaurant-name"
                     value={settings.restaurantName}
@@ -266,7 +282,7 @@ export default function AdminSettingsPage() {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="restaurant-description">Description</Label>
+                  <Label htmlFor="restaurant-description" className="text-sm">Description</Label>
                   <Textarea
                     id="restaurant-description"
                     value={settings.restaurantDescription}
@@ -281,15 +297,15 @@ export default function AdminSettingsPage() {
 
             <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <Users className="w-5 h-5 text-purple-600" />
                   Staff Access
                 </CardTitle>
-                <CardDescription>Configure default staff authentication</CardDescription>
+                <CardDescription className="text-xs sm:text-sm">Configure default staff authentication</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="default-password">Default Staff Password</Label>
+                  <Label htmlFor="default-password" className="text-sm">Default Staff Password</Label>
                   <Input
                     id="default-password"
                     type="password"
@@ -302,7 +318,7 @@ export default function AdminSettingsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="session-timeout">Session Timeout (minutes)</Label>
+                  <Label htmlFor="session-timeout" className="text-sm">Session Timeout (minutes)</Label>
                   <Input
                     id="session-timeout"
                     type="number"
@@ -320,39 +336,42 @@ export default function AdminSettingsPage() {
           <TabsContent value="requests" className="space-y-6">
             <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <ListPlus className="w-5 h-5 text-purple-600" />
                   Custom Request Types
                 </CardTitle>
-                <CardDescription>Add and manage custom request types for your restaurant</CardDescription>
+                <CardDescription className="text-xs sm:text-sm">Add and manage custom request types for your restaurant</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-4">
                   <h4 className="font-medium text-sm text-slate-600">Current Request Types</h4>
                   <div className="space-y-3">
                     {settings.requestTypes.map((requestType) => (
-                      <div key={requestType.id} className="flex items-center justify-between p-4 rounded-lg bg-slate-50 border border-slate-200 hover:border-purple-300 transition-colors">
+                      <div key={requestType.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-lg bg-slate-50 border border-slate-200 hover:border-purple-300 transition-colors">
                         <div className="flex items-center gap-3 flex-1">
-                          <span className="text-2xl">{requestType.icon}</span>
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
+                          <span className="text-2xl flex-shrink-0">{requestType.icon}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                               <Input
                                 value={requestType.label}
                                 onChange={(e) => updateRequestType(requestType.id, { label: e.target.value })}
-                                className="max-w-xs border-slate-300"
+                                className="border-slate-300 text-sm"
                                 disabled={requestType.isDefault}
                               />
                               {requestType.isDefault && (
-                                <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full">Default</span>
+                                <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full whitespace-nowrap self-start sm:self-auto">Default</span>
                               )}
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <Switch
-                            checked={requestType.enabled}
-                            onCheckedChange={(checked) => updateRequestType(requestType.id, { enabled: checked })}
-                          />
+                        <div className="flex items-center justify-between sm:justify-end gap-3">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-slate-600">Enabled</span>
+                            <Switch
+                              checked={requestType.enabled}
+                              onCheckedChange={(checked) => updateRequestType(requestType.id, { enabled: checked })}
+                            />
+                          </div>
                           {!requestType.isDefault && (
                             <Button
                               variant="ghost"
@@ -372,8 +391,8 @@ export default function AdminSettingsPage() {
                 <div className="pt-6 border-t border-slate-200">
                   <h4 className="font-medium text-sm text-slate-600 mb-4">Add New Request Type</h4>
                   <div className="space-y-4">
-                    <div className="grid grid-cols-[auto_1fr_auto] gap-3">
-                      <div className="relative">
+                    <div className="flex flex-col sm:grid sm:grid-cols-[auto_1fr_auto] gap-3">
+                      <div className="relative self-start">
                         <Button
                           type="button"
                           variant="outline"
@@ -403,8 +422,8 @@ export default function AdminSettingsPage() {
                       <Input
                         value={newRequestType.label}
                         onChange={(e) => setNewRequestType({ ...newRequestType, label: e.target.value })}
-                        placeholder="e.g., Extra Napkins, Menu, Dessert Menu..."
-                        className="border-slate-300 focus:border-purple-500"
+                        placeholder="e.g., Extra Napkins, Menu..."
+                        className="border-slate-300 focus:border-purple-500 text-sm"
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
@@ -414,7 +433,7 @@ export default function AdminSettingsPage() {
                       />
                       <Button
                         onClick={addCustomRequestType}
-                        className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+                        className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white w-full sm:w-auto"
                       >
                         <Plus className="w-4 h-4 mr-2" />
                         Add Type
@@ -432,15 +451,15 @@ export default function AdminSettingsPage() {
           <TabsContent value="tables" className="space-y-6">
             <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <Table2 className="w-5 h-5 text-purple-600" />
                   Table Configuration
                 </CardTitle>
-                <CardDescription>Manage table settings</CardDescription>
+                <CardDescription className="text-xs sm:text-sm">Manage table settings</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="table-count">Number of Tables</Label>
+                  <Label htmlFor="table-count" className="text-sm">Number of Tables</Label>
                   <Input
                     id="table-count"
                     type="number"
@@ -459,17 +478,17 @@ export default function AdminSettingsPage() {
           <TabsContent value="notifications" className="space-y-6">
             <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <Bell className="w-5 h-5 text-purple-600" />
                   Notification Preferences
                 </CardTitle>
-                <CardDescription>Configure how staff receive notifications</CardDescription>
+                <CardDescription className="text-xs sm:text-sm">Configure how staff receive notifications</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between p-4 rounded-lg bg-slate-50 border border-slate-200">
                   <div>
-                    <p className="font-medium">Sound Notifications</p>
-                    <p className="text-sm text-slate-600">Play sound when new requests arrive</p>
+                    <p className="font-medium text-sm">Sound Notifications</p>
+                    <p className="text-xs sm:text-sm text-slate-600">Play sound when new requests arrive</p>
                   </div>
                   <Switch
                     checked={settings.notifications.soundEnabled}
@@ -479,8 +498,8 @@ export default function AdminSettingsPage() {
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-slate-50 border border-slate-200">
                   <div>
-                    <p className="font-medium">Push Notifications</p>
-                    <p className="text-sm text-slate-600">Browser push notifications for new requests</p>
+                    <p className="font-medium text-sm">Push Notifications</p>
+                    <p className="text-xs sm:text-sm text-slate-600">Browser push notifications for new requests</p>
                   </div>
                   <Switch
                     checked={settings.notifications.pushEnabled}
@@ -490,8 +509,8 @@ export default function AdminSettingsPage() {
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-slate-50 border border-slate-200">
                   <div>
-                    <p className="font-medium">Email Notifications</p>
-                    <p className="text-sm text-slate-600">Send email alerts for urgent requests</p>
+                    <p className="font-medium text-sm">Email Notifications</p>
+                    <p className="text-xs sm:text-sm text-slate-600">Send email alerts for urgent requests</p>
                   </div>
                   <Switch
                     checked={settings.notifications.emailEnabled}
@@ -505,72 +524,72 @@ export default function AdminSettingsPage() {
           <TabsContent value="branding" className="space-y-6">
             <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-shadow bg-white/80 backdrop-blur-sm">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <Palette className="w-5 h-5 text-purple-600" />
                   Brand Customization
                 </CardTitle>
-                <CardDescription>Customize colors and branding</CardDescription>
+                <CardDescription className="text-xs sm:text-sm">Customize colors and branding</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="primary-color">Primary Color</Label>
+                    <Label htmlFor="primary-color" className="text-sm">Primary Color</Label>
                     <div className="flex gap-2">
                       <Input
                         id="primary-color"
                         type="color"
                         value={settings.branding.primaryColor}
                         onChange={(e) => updateBranding({ primaryColor: e.target.value })}
-                        className="w-20 h-10 p-1 border-slate-300"
+                        className="w-16 sm:w-20 h-10 p-1 border-slate-300 flex-shrink-0"
                       />
                       <Input
                         value={settings.branding.primaryColor}
                         onChange={(e) => updateBranding({ primaryColor: e.target.value })}
-                        className="flex-1 border-slate-300"
+                        className="flex-1 border-slate-300 text-sm"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="secondary-color">Secondary Color</Label>
+                    <Label htmlFor="secondary-color" className="text-sm">Secondary Color</Label>
                     <div className="flex gap-2">
                       <Input
                         id="secondary-color"
                         type="color"
                         value={settings.branding.secondaryColor}
                         onChange={(e) => updateBranding({ secondaryColor: e.target.value })}
-                        className="w-20 h-10 p-1 border-slate-300"
+                        className="w-16 sm:w-20 h-10 p-1 border-slate-300 flex-shrink-0"
                       />
                       <Input
                         value={settings.branding.secondaryColor}
                         onChange={(e) => updateBranding({ secondaryColor: e.target.value })}
-                        className="flex-1 border-slate-300"
+                        className="flex-1 border-slate-300 text-sm"
                       />
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="logo-url">Logo URL</Label>
+                  <Label htmlFor="logo-url" className="text-sm">Logo URL</Label>
                   <Input
                     id="logo-url"
                     value={settings.branding.logoUrl}
                     onChange={(e) => updateBranding({ logoUrl: e.target.value })}
                     placeholder="https://example.com/logo.png"
-                    className="border-slate-300 focus:border-purple-500 focus:ring-purple-500"
+                    className="border-slate-300 focus:border-purple-500 focus:ring-purple-500 text-sm"
                   />
                   <p className="text-xs text-slate-500">Optional: URL to your restaurant logo</p>
                 </div>
 
                 <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                  <p className="text-sm font-medium mb-2">Preview</p>
+                  <p className="text-sm font-medium mb-3">Preview</p>
                   <div className="flex items-center gap-4">
                     <div 
-                      className="w-20 h-20 rounded-lg"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg shadow-sm"
                       style={{ backgroundColor: settings.branding.primaryColor }}
                     />
                     <div 
-                      className="w-20 h-20 rounded-lg"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg shadow-sm"
                       style={{ backgroundColor: settings.branding.secondaryColor }}
                     />
                   </div>
