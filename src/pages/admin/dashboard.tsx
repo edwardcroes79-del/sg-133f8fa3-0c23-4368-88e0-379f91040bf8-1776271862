@@ -103,10 +103,8 @@ export default function AdminDashboardPage() {
               return (
                 <Card
                   key={card.title}
-                  className={`card-hover border-0 shadow-lg overflow-hidden bg-white/95 backdrop-blur-sm cursor-pointer transition-all ${
-                    card.disabled ? "opacity-50 cursor-not-allowed" : ""
-                  }`}
-                  onClick={() => !card.disabled && router.push(card.href)}
+                  className="card-hover border-0 shadow-lg overflow-hidden bg-white/95 backdrop-blur-sm cursor-pointer transition-all"
+                  onClick={() => router.push(card.href)}
                 >
                   <div className={`h-2 bg-gradient-to-r ${card.color}`}></div>
                   <CardHeader className="pb-4">
@@ -121,9 +119,8 @@ export default function AdminDashboardPage() {
                   <CardContent>
                     <Button
                       className={`w-full bg-gradient-to-r ${card.color} ${card.hoverColor} shadow-md`}
-                      disabled={card.disabled}
                     >
-                      {card.disabled ? "Coming Soon" : "Open"}
+                      Open
                     </Button>
                   </CardContent>
                 </Card>
