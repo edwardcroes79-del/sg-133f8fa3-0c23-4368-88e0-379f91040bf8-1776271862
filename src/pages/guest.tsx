@@ -34,10 +34,11 @@ export default function GuestPage() {
   const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   
-  // Diagnostic states
+  // Enhanced diagnostic states
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "failed" | "disconnected">("disconnected");
   const [pollingCount, setPollingCount] = useState(0);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [diagnosticLog, setDiagnosticLog] = useState<string[]>([]);
   
   // Use ref to track the latest request for polling
   const currentRequestRef = useRef<Request | null>(null);
@@ -46,6 +47,13 @@ export default function GuestPage() {
   useEffect(() => {
     currentRequestRef.current = currentRequest;
   }, [currentRequest]);
+
+  const addLog = (message: string) => {
+    const timestamp = new Date().toLocaleTimeString();
+    const logEntry = `[${timestamp}] ${message}`;
+    console.log(logEntry);
+    setDiagnosticLog(prev => [...prev.slice(-9), logEntry]); // Keep last 10 logs
+  };
 
   const getIconComponent = (id: string) => {
     const iconMap: Record<string, typeof Droplets> = {
@@ -108,27 +116,24 @@ export default function GuestPage() {
     }
   }, [router.isReady, router.query.table, toast]);
 
-  // Real-time subscription + fallback polling with comprehensive diagnostics
+  // Enhanced real-time subscription + fallback polling with comprehensive diagnostics
   useEffect(() => {
     if (submitted && currentRequest) {
+      addLog("🚀 Starting real-time setup...");
+      
       // Check if Supabase is properly initialized
       if (!supabase) {
-        console.error("❌ Supabase is not initialized. Real-time updates will not work.");
+        addLog("❌ CRITICAL: Supabase client is NULL");
         setRealtimeStatus("failed");
         toast({
           title: "Real-time Updates Unavailable",
-          description: "Using polling fallback only. Please check Supabase configuration.",
+          description: "Supabase is not initialized. Check environment variables.",
           variant: "destructive",
         });
         return;
       }
 
-      console.log("🔔 Setting up real-time subscription + polling for request:", {
-        id: currentRequest.id,
-        status: currentRequest.status,
-        table: currentRequest.table_number
-      });
-      
+      addLog(`✓ Supabase client initialized for request ${currentRequest.id}`);
       setRealtimeStatus("connecting");
       
       // Fallback polling mechanism (checks every 3 seconds)
@@ -136,16 +141,13 @@ export default function GuestPage() {
         try {
           const latestRequest = currentRequestRef.current;
           if (!latestRequest) {
-            console.log("⚠️ No current request in ref, skipping poll");
             return;
           }
 
-          setPollingCount(prev => prev + 1);
-          console.log(`🔄 Poll #${pollingCount + 1} - Checking for updates...`, {
-            requestId: latestRequest.id,
-            currentStatus: latestRequest.status,
-            timestamp: new Date().toISOString()
-          });
+          const pollNum = pollingCount + 1;
+          setPollingCount(pollNum);
+          
+          addLog(`🔄 Poll #${pollNum}: Fetching status...`);
           
           const { data, error } = await supabase
             .from("requests")
@@ -154,52 +156,42 @@ export default function GuestPage() {
             .single();
 
           if (error) {
-            console.error("❌ Polling error:", error);
+            addLog(`❌ Poll #${pollNum}: Error - ${error.message}`);
             return;
           }
 
-          console.log("📊 Poll result:", {
-            currentStatus: latestRequest.status,
-            fetchedStatus: data?.status,
-            statusChanged: data && data.status !== latestRequest.status,
-            dataReturned: !!data
-          });
-
-          if (data && data.status !== latestRequest.status) {
-            console.log("🔄 ✅ ✅ ✅ POLLING DETECTED STATUS CHANGE:", {
-              from: latestRequest.status,
-              to: data.status,
-              pollNumber: pollingCount + 1
-            });
+          if (data) {
+            addLog(`📊 Poll #${pollNum}: Status = ${data.status} (was ${latestRequest.status})`);
             
-            // Update state
-            setCurrentRequest(data);
-            setLastUpdate(new Date());
+            if (data.status !== latestRequest.status) {
+              addLog(`🎉 Poll #${pollNum}: STATUS CHANGED! ${latestRequest.status} → ${data.status}`);
+              
+              // Update state
+              setCurrentRequest(data);
+              setLastUpdate(new Date());
 
-            // Show notification for status change
-            if (data.status === "accepted") {
-              toast({
-                title: "Request Accepted! 🎉",
-                description: "Staff is on the way to your table!",
-              });
-            } else if (data.status === "resolved") {
-              toast({
-                title: "Request Completed! ✓",
-                description: "Thank you for your patience!",
-              });
+              // Show notification
+              if (data.status === "accepted") {
+                toast({
+                  title: "Request Accepted! 🎉",
+                  description: "Staff is on the way to your table!",
+                });
+              } else if (data.status === "resolved") {
+                toast({
+                  title: "Request Completed! ✓",
+                  description: "Thank you for your patience!",
+                });
+              }
             }
-          } else {
-            console.log(`📊 Poll #${pollingCount + 1} - No status change (status: ${latestRequest.status})`);
           }
         } catch (error) {
-          console.error("❌ Polling fetch error:", error);
+          addLog(`❌ Polling exception: ${error}`);
         }
       }, 3000);
 
-      // Real-time subscription (primary method)
+      // Real-time subscription setup with enhanced error handling
       const channelName = `request-updates-${currentRequest.id}`;
-      
-      console.log("📡 Creating Supabase real-time channel:", channelName);
+      addLog(`📡 Creating channel: ${channelName}`);
       
       const channel = supabase
         .channel(channelName, {
@@ -217,83 +209,72 @@ export default function GuestPage() {
             filter: `id=eq.${currentRequest.id}`,
           },
           (payload) => {
-            console.log("✅ 🔥 🔥 🔥 REAL-TIME UPDATE RECEIVED:", {
-              old: payload.old,
-              new: payload.new,
-              eventType: payload.eventType,
-              timestamp: new Date().toISOString()
-            });
-            const updated = payload.new as Request;
+            addLog(`🔥 REAL-TIME EVENT RECEIVED!`);
+            addLog(`   Old: ${JSON.stringify(payload.old)}`);
+            addLog(`   New: ${JSON.stringify(payload.new)}`);
             
-            // Immediately update the current request state
+            const updated = payload.new as Request;
             setCurrentRequest(updated);
             setLastUpdate(new Date());
             
-            // Show appropriate notification based on status
             const oldRequest = currentRequestRef.current;
             if (updated.status === "accepted" && oldRequest?.status !== "accepted") {
               toast({
                 title: "Request Accepted! 🎉",
                 description: "Staff is on the way to your table!",
               });
-              console.log("🎉 Status changed to accepted via real-time");
+              addLog("🎉 Notified: Request accepted");
             } else if (updated.status === "resolved" && oldRequest?.status !== "resolved") {
               toast({
                 title: "Request Completed! ✓",
                 description: "Thank you for your patience!",
               });
-              console.log("✅ Status changed to resolved via real-time");
+              addLog("✅ Notified: Request resolved");
             }
           }
         )
         .subscribe((status, err) => {
-          console.log("📡 Subscription status:", {
-            status,
-            error: err,
-            channel: channelName,
-            timestamp: new Date().toISOString()
-          });
+          addLog(`📡 Subscription status changed: ${status}`);
           
           if (err) {
-            console.error("❌ Subscription error:", err);
+            addLog(`❌ Subscription error: ${JSON.stringify(err)}`);
             setRealtimeStatus("failed");
           }
           
           if (status === "SUBSCRIBED") {
-            console.log("✅ ✅ ✅ Successfully subscribed to real-time updates!");
+            addLog("✅ ✅ ✅ REAL-TIME ACTIVE!");
             setRealtimeStatus("connected");
             toast({
               title: "Real-time Connected",
-              description: "You'll get instant updates when staff responds",
+              description: "You'll get instant updates!",
             });
           } else if (status === "CHANNEL_ERROR") {
-            console.error("❌ CHANNEL_ERROR - Real-time is NOT enabled!");
-            console.error("📚 FIX: Go to Supabase Dashboard → Database → Replication → Enable 'requests' table");
+            addLog("❌ CHANNEL_ERROR - Check Replication settings!");
             setRealtimeStatus("failed");
             toast({
-              title: "Real-time Unavailable",
-              description: "Enable Replication in Supabase Dashboard for instant updates",
+              title: "Real-time Failed",
+              description: "Verify Replication is enabled in Supabase",
               variant: "destructive",
             });
           } else if (status === "TIMED_OUT") {
-            console.error("⏱️ Subscription timed out");
+            addLog("⏱️ Subscription timed out");
             setRealtimeStatus("failed");
           } else if (status === "CLOSED") {
-            console.log("🔌 Channel closed");
+            addLog("🔌 Channel closed");
             setRealtimeStatus("disconnected");
           }
         });
 
-      // Cleanup function
+      // Cleanup
       return () => {
-        console.log("🧹 Cleaning up subscription and polling for:", channelName);
+        addLog(`🧹 Cleanup: Removing channel ${channelName}`);
         clearInterval(pollInterval);
         supabase.removeChannel(channel);
         setRealtimeStatus("disconnected");
         setPollingCount(0);
       };
     }
-  }, [submitted, currentRequest?.id, toast, pollingCount]);
+  }, [submitted, currentRequest?.id, toast]);
 
   const handleSubmit = async () => {
     if (!tableNumber || !selectedType || isLoading) return;
@@ -383,7 +364,7 @@ export default function GuestPage() {
           </Button>
 
           <div className="max-w-2xl mx-auto space-y-4">
-            {/* Connection Status Diagnostic Panel */}
+            {/* Enhanced Connection Status Diagnostic Panel */}
             <Alert className={`border-2 ${
               realtimeStatus === "connected" 
                 ? "border-green-200 bg-green-50" 
@@ -393,12 +374,12 @@ export default function GuestPage() {
             }`}>
               <AlertDescription>
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       {realtimeStatus === "connected" ? (
                         <>
                           <Wifi className="w-4 h-4 text-green-600" />
-                          <span className="text-green-800 font-medium">Real-time: Connected</span>
+                          <span className="text-green-800 font-medium">Real-time: Connected ✓</span>
                         </>
                       ) : realtimeStatus === "connecting" ? (
                         <>
@@ -408,31 +389,56 @@ export default function GuestPage() {
                       ) : (
                         <>
                           <WifiOff className="w-4 h-4 text-yellow-600" />
-                          <span className="text-yellow-800 font-medium">Polling Mode (checking every 3s)</span>
+                          <span className="text-yellow-800 font-medium">Polling Mode Active</span>
                         </>
                       )}
                     </div>
                     <div className="text-xs text-gray-600">
-                      Polls: {pollingCount} {lastUpdate && `• Updated: ${lastUpdate.toLocaleTimeString()}`}
+                      Polls: {pollingCount} {lastUpdate && `• Last: ${lastUpdate.toLocaleTimeString()}`}
                     </div>
                   </div>
+                  
+                  {/* Diagnostic Log Display */}
+                  {diagnosticLog.length > 0 && (
+                    <details className="pt-2 border-t border-gray-300">
+                      <summary className="text-xs font-semibold text-gray-700 cursor-pointer hover:text-gray-900">
+                        View Diagnostic Log ({diagnosticLog.length} entries)
+                      </summary>
+                      <div className="mt-2 bg-gray-900 text-green-400 p-3 rounded-lg text-xs font-mono max-h-40 overflow-y-auto">
+                        {diagnosticLog.map((log, idx) => (
+                          <div key={idx} className="mb-1">{log}</div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                   
                   {realtimeStatus !== "connected" && (
                     <div className="pt-2 border-t border-yellow-300">
                       <p className="text-sm text-yellow-800 mb-2">
-                        <strong>Enable Instant Updates:</strong> Real-time replication is not enabled in your Supabase database.
+                        <strong>Enable Instant Updates:</strong> Real-time replication may not be enabled or configured correctly.
                       </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full sm:w-auto bg-white hover:bg-yellow-50 border-yellow-400 text-yellow-800 hover:text-yellow-900"
-                        onClick={() => window.open("https://supabase.com/dashboard/project/eqbfzmsjjmuyydsdeehx/database/replication", "_blank")}
-                      >
-                        <ExternalLink className="w-4 h-4 mr-2" />
-                        Enable Replication in Supabase
-                      </Button>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="bg-white hover:bg-yellow-50 border-yellow-400 text-yellow-800 hover:text-yellow-900"
+                          onClick={() => window.open("https://supabase.com/dashboard/project/eqbfzmsjjmuyydsdeehx/database/replication", "_blank")}
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Check Replication Settings
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="bg-white hover:bg-blue-50 border-blue-400 text-blue-800 hover:text-blue-900"
+                          onClick={() => window.location.reload()}
+                        >
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                          Refresh Page
+                        </Button>
+                      </div>
                       <p className="text-xs text-yellow-700 mt-2">
-                        After enabling, refresh this page to use real-time updates
+                        If replication is enabled, try refreshing the page or check browser console for errors
                       </p>
                     </div>
                   )}
