@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,7 +7,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ArrowLeft, Check, X, Clock, Bell, BellOff, AlertCircle, CheckCircle, Volume2, Droplets, Receipt, HandHelping, Sparkles } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
-import { storage, Request, RequestType } from "@/lib/storage";
+import { storage, RequestType } from "@/lib/storage";
+import { supabase, Request } from "@/lib/supabase";
 import { 
   playNotificationSound, 
   requestBrowserNotification, 
@@ -17,7 +19,6 @@ import {
   vibrateDevice,
   NotificationResult
 } from "@/lib/notifications";
-import { getPusherClient, PUSHER_CHANNEL, PUSHER_EVENTS } from "@/lib/pusher";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { isStaffAuthenticated, logoutStaff } from "@/lib/auth";
@@ -32,7 +33,7 @@ export default function StaffPage() {
   const [showNotificationBanner, setShowNotificationBanner] = useState(false);
   const [pendingCountChanged, setPendingCountChanged] = useState(false);
   const [currentPendingCount, setCurrentPendingCount] = useState(0);
-  const [isConnected, setIsConnected] = useState(false);
+  const [isConnected, setIsConnected] = useState(true);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
   const previousPendingCount = useRef(0);
@@ -45,8 +46,30 @@ export default function StaffPage() {
   }, [router]);
 
   useEffect(() => {
-    const loadedTypes = storage.getEnabledRequestTypes();
-    setRequestTypes(loadedTypes);
+    const loadRequestTypes = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("settings")
+          .select("value")
+          .eq("key", "request_types")
+          .single();
+
+        if (data && data.value) {
+          const types = Array.isArray(data.value) ? data.value : [];
+          const enabledTypes = types.filter((t: RequestType) => t.enabled);
+          setRequestTypes(enabledTypes);
+        } else {
+          const defaultTypes = storage.getEnabledRequestTypes();
+          setRequestTypes(defaultTypes);
+        }
+      } catch (error) {
+        console.error("Error loading request types:", error);
+        const defaultTypes = storage.getEnabledRequestTypes();
+        setRequestTypes(defaultTypes);
+      }
+    };
+
+    loadRequestTypes();
   }, []);
 
   const handleLogout = () => {
@@ -106,201 +129,163 @@ export default function StaffPage() {
     });
   };
 
-  const forceRefresh = () => {
-    const stored = storage.getRequests();
-    const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
-    const newPendingCount = sorted.filter((r) => r.status === "pending").length;
-    
-    setCurrentPendingCount(newPendingCount);
-    setRequests(sorted);
-    setLastUpdate(new Date());
-    
-    if (newPendingCount > previousPendingCount.current) {
-      setPendingCountChanged(true);
-      setTimeout(() => setPendingCountChanged(false), 2000);
-      
-      if (notificationsEnabled) {
-        const newRequests = newPendingCount - previousPendingCount.current;
-        showNotification(
-          "New Service Request",
-          `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
-        );
-        toast({
-          title: "New Request",
-          description: `${newRequests} new service request${newRequests > 1 ? "s" : ""}`,
-        });
-      }
-    }
-    
-    previousPendingCount.current = newPendingCount;
-  };
+  const loadRequests = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("requests")
+        .select("*")
+        .order("created_at", { ascending: false });
 
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        forceRefresh();
-      }
-    };
+      if (error) throw error;
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [notificationsEnabled]);
+      const formattedRequests = data || [];
+      const newPendingCount = formattedRequests.filter((r) => r.status === "pending").length;
 
-  useEffect(() => {
-    const loadRequests = () => {
-      const stored = storage.getRequests();
-      const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
-      const newPendingCount = sorted.filter((r) => r.status === "pending").length;
-      
       setCurrentPendingCount(newPendingCount);
-      setRequests(sorted);
+      setRequests(formattedRequests);
       setLastUpdate(new Date());
-      
+
       if (newPendingCount > previousPendingCount.current) {
         setPendingCountChanged(true);
         setTimeout(() => setPendingCountChanged(false), 2000);
-        
+
         if (notificationsEnabled) {
           const newRequests = newPendingCount - previousPendingCount.current;
           showNotification(
             "New Service Request",
             `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
           );
+          playNotificationSound();
+          vibrateDevice(400);
           toast({
             title: "New Request",
             description: `${newRequests} new service request${newRequests > 1 ? "s" : ""}`,
           });
         }
-        
-        previousPendingCount.current = newPendingCount;
       }
-    };
 
-    loadRequests();
-    
-    // Primary polling mechanism (always active as reliable fallback)
-    const interval = setInterval(loadRequests, 500);
-    
-    // Attempt Pusher connection for enhanced real-time updates
-    const pusher = getPusherClient();
-    if (pusher) {
-      try {
-        const channel = pusher.subscribe(PUSHER_CHANNEL);
-        
-        pusher.connection.bind("connected", () => {
-          setIsConnected(true);
-          if (process.env.NODE_ENV === "development") {
-            console.log("Pusher connected successfully");
-          }
-        });
-        
-        pusher.connection.bind("disconnected", () => {
-          setIsConnected(false);
-        });
-        
-        pusher.connection.bind("unavailable", () => {
-          setIsConnected(false);
-        });
-        
-        pusher.connection.bind("failed", () => {
-          setIsConnected(false);
-        });
-        
-        channel.bind(PUSHER_EVENTS.NEW_REQUEST, (data: Request) => {
-          const stored = storage.getRequests();
-          const sorted = stored.sort((a: Request, b: Request) => b.timestamp - a.timestamp);
-          const newPendingCount = sorted.filter((r) => r.status === "pending").length;
-          
-          setCurrentPendingCount(newPendingCount);
-          setRequests(sorted);
-          setLastUpdate(new Date());
-          
-          if (newPendingCount > previousPendingCount.current) {
-            setPendingCountChanged(true);
-            setTimeout(() => setPendingCountChanged(false), 2000);
-            previousPendingCount.current = newPendingCount;
-          }
-          
-          if (notificationsEnabled) {
-            showNotification(
-              "New Service Request",
-              `Table ${data.tableNumber} - ${data.type}`
-            );
-            toast({
-              title: "New Request",
-              description: `Table ${data.tableNumber} needs ${data.type}`,
-            });
-          }
-        });
-
-        return () => {
-          try {
-            channel.unbind_all();
-            channel.unsubscribe();
-            pusher.connection.unbind_all();
-          } catch (e) {
-            // Silently handle cleanup errors
-          }
-          clearInterval(interval);
-        };
-      } catch (error) {
-        // If Pusher setup fails, polling continues automatically
-        console.warn("Pusher setup failed, using polling mode");
-      }
+      previousPendingCount.current = newPendingCount;
+    } catch (error) {
+      console.error("Error loading requests:", error);
     }
+  };
 
-    // Cleanup function when Pusher is not available
-    return () => clearInterval(interval);
-  }, [notificationsEnabled, toast]);
+  useEffect(() => {
+    loadRequests();
+
+    const channel = supabase
+      .channel("requests-channel")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "requests",
+        },
+        (payload) => {
+          console.log("Real-time update received:", payload);
+          loadRequests();
+        }
+      )
+      .subscribe((status) => {
+        console.log("Subscription status:", status);
+        setIsConnected(status === "SUBSCRIBED");
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [notificationsEnabled]);
 
   const updateRequestStatus = async (id: string, status: "accepted" | "resolved") => {
-    storage.updateRequest(id, { status });
-    const updated = requests.map((req) =>
-      req.id === id ? { ...req, status } : req
-    );
-    setRequests(updated);
-    
     try {
-      const request = updated.find((req) => req.id === id);
-      if (request) {
-        await fetch("/api/pusher/trigger-request", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            event: status === "accepted" ? PUSHER_EVENTS.REQUEST_UPDATED : PUSHER_EVENTS.REQUEST_RESOLVED,
-            data: request,
-          }),
-        });
+      const updateData: any = { status };
+      
+      if (status === "accepted") {
+        updateData.accepted_at = new Date().toISOString();
+        updateData.accepted_by = "staff";
+      } else if (status === "resolved") {
+        updateData.resolved_at = new Date().toISOString();
       }
+
+      const { error } = await supabase
+        .from("requests")
+        .update(updateData)
+        .eq("id", id);
+
+      if (error) throw error;
+
+      const updated = requests.map((req) =>
+        req.id === id ? { ...req, ...updateData } : req
+      );
+      setRequests(updated);
+
+      if (status === "accepted") {
+        vibrateDevice(200);
+      }
+
+      toast({
+        title: status === "accepted" ? "Request Accepted" : "Request Resolved",
+        description: `The request has been ${status}`,
+      });
     } catch (error) {
-      console.error("Failed to send real-time status update:", error);
+      console.error("Error updating request:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update request",
+        variant: "destructive",
+      });
     }
-    
-    if (status === "accepted") {
-      vibrateDevice(200);
-    }
-    
-    toast({
-      title: status === "accepted" ? "Request Accepted" : "Request Resolved",
-      description: `The request has been ${status}`,
-    });
   };
 
-  const deleteRequest = (id: string) => {
-    storage.deleteRequest(id);
-    const updated = requests.filter((req) => req.id !== id);
-    setRequests(updated);
+  const deleteRequest = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from("requests")
+        .delete()
+        .eq("id", id);
+
+      if (error) throw error;
+
+      const updated = requests.filter((req) => req.id !== id);
+      setRequests(updated);
+
+      toast({
+        title: "Request Deleted",
+        description: "The request has been removed",
+      });
+    } catch (error) {
+      console.error("Error deleting request:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete request",
+        variant: "destructive",
+      });
+    }
   };
 
-  const clearAll = () => {
-    storage.clearAll();
-    setRequests([]);
-    toast({
-      title: "All Cleared",
-      description: "All requests have been removed",
-    });
+  const clearAll = async () => {
+    try {
+      const { error } = await supabase
+        .from("requests")
+        .delete()
+        .neq("id", "00000000-0000-0000-0000-000000000000");
+
+      if (error) throw error;
+
+      setRequests([]);
+      toast({
+        title: "All Cleared",
+        description: "All requests have been removed",
+      });
+    } catch (error) {
+      console.error("Error clearing requests:", error);
+      toast({
+        title: "Error",
+        description: "Failed to clear requests",
+        variant: "destructive",
+      });
+    }
   };
 
   const filteredRequests = requests.filter((req) => {
@@ -311,16 +296,16 @@ export default function StaffPage() {
   const pendingCount = currentPendingCount;
   const acceptedCount = requests.filter((r) => r.status === "accepted").length;
 
-  const formatTime = (timestamp: number) => {
+  const formatTime = (timestamp: string) => {
     const date = new Date(timestamp);
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
-  const getRequestAge = (timestamp: number) => {
-    const minutes = Math.floor((Date.now() - timestamp) / 60000);
+  const getRequestAge = (timestamp: string) => {
+    const minutes = Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000);
     return minutes;
   };
-  
+
   const getTimeSinceUpdate = () => {
     const seconds = Math.floor((Date.now() - lastUpdate.getTime()) / 1000);
     if (seconds < 60) return `${seconds}s ago`;
@@ -330,20 +315,20 @@ export default function StaffPage() {
 
   const getRequestTypeInfo = (typeLabel: string) => {
     const requestType = requestTypes.find(rt => rt.label === typeLabel);
-    
+
     if (requestType && !requestType.isDefault) {
       return {
         icon: requestType.icon,
         isEmoji: true
       };
     }
-    
+
     const iconMap: Record<string, typeof Droplets> = {
       "Water": Droplets,
       "Bill": Receipt,
       "Assistance": HandHelping
     };
-    
+
     return {
       icon: iconMap[typeLabel] || Sparkles,
       isEmoji: false
@@ -371,7 +356,7 @@ export default function StaffPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={forceRefresh}
+              onClick={loadRequests}
               title="Refresh requests"
               className="bg-white/80 backdrop-blur-sm hover:bg-white"
             >
@@ -411,7 +396,7 @@ export default function StaffPage() {
               <div className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm rounded-full border border-gray-200 text-sm shadow-sm">
                 <div className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500"}`} />
                 <span className="text-gray-700 font-medium">
-                  {isConnected ? "Live" : "Polling"} • {getTimeSinceUpdate()}
+                  {isConnected ? "Live" : "Connecting"} • {getTimeSinceUpdate()}
                 </span>
               </div>
             </div>
@@ -568,11 +553,11 @@ export default function StaffPage() {
               </Card>
             ) : (
               filteredRequests.map((request) => {
-                const age = getRequestAge(request.timestamp);
+                const age = getRequestAge(request.created_at);
                 const isUrgent = request.status === "pending" && age > 5;
-                const typeInfo = getRequestTypeInfo(request.type);
+                const typeInfo = getRequestTypeInfo(request.request_type);
                 const RequestIcon = !typeInfo.isEmoji ? typeInfo.icon as React.ElementType : null;
-                
+
                 return (
                   <Card 
                     key={request.id} 
@@ -597,7 +582,7 @@ export default function StaffPage() {
                                 )}
                               </div>
                               <div className="text-2xl sm:text-3xl font-bold text-gray-900">
-                                Table {request.tableNumber}
+                                Table {request.table_number}
                               </div>
                             </div>
                             <Badge className={`capitalize text-sm px-3 py-1 ${
@@ -609,7 +594,7 @@ export default function StaffPage() {
                             </Badge>
                             <div className="flex items-center text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
                               <Clock className="w-4 h-4 mr-1" />
-                              {formatTime(request.timestamp)}
+                              {formatTime(request.created_at)}
                               {age > 0 && ` (${age}m ago)`}
                             </div>
                             {isUrgent && (
@@ -620,11 +605,11 @@ export default function StaffPage() {
                           </div>
                           <div className="space-y-2">
                             <div className="text-lg sm:text-xl font-semibold capitalize text-gray-800">
-                              {request.type}
+                              {request.request_type}
                             </div>
-                            {request.note && (
+                            {request.notes && (
                               <div className="text-sm sm:text-base text-gray-600 italic bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                                "{request.note}"
+                                "{request.notes}"
                               </div>
                             )}
                           </div>
