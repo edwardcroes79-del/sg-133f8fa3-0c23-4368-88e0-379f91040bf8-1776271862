@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ShieldCheck, Users, QrCode, LogOut, Settings, Database, Upload, CheckCircle, AlertCircle, Copy, Check, ExternalLink } from "lucide-react";
+import { ShieldCheck, Users, QrCode, LogOut, Settings, Database, Upload, CheckCircle, AlertCircle, Copy, Check, ExternalLink, ArrowRight } from "lucide-react";
 import { Header } from "@/components/Header";
 import { isAuthenticated, logout, getCurrentSession } from "@/lib/auth";
 import { migrateToSupabase } from "@/lib/supabase-migration";
@@ -272,6 +272,31 @@ CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings
               </div>
             </CardHeader>
             <CardContent className="space-y-6">
+              {/* Visual Setup Wizard CTA */}
+              <div className="bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 p-6 rounded-2xl text-white shadow-lg">
+                <div className="flex flex-col md:flex-row items-center gap-4">
+                  <div className="flex-1">
+                    <h3 className="text-xl font-bold mb-2">🚀 Visual Setup Wizard</h3>
+                    <p className="text-emerald-50">
+                      Follow our step-by-step visual guide to set up your Supabase database in just 3 simple steps!
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => router.push("/admin/setup")}
+                    size="lg"
+                    className="bg-white text-emerald-600 hover:bg-emerald-50 shadow-md flex-shrink-0"
+                  >
+                    Start Setup Wizard
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Manual Setup Instructions (Alternative) */}
+              <div className="border-t pt-6">
+                <p className="text-sm text-gray-500 mb-4 text-center">Or set up manually:</p>
+              </div>
+
               <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-2xl border border-blue-200">
                 <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
                   <span className="flex items-center justify-center w-6 h-6 bg-blue-500 text-white rounded-full text-sm">1</span>

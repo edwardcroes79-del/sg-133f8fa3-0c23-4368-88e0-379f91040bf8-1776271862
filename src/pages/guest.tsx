@@ -97,8 +97,10 @@ export default function GuestPage() {
 
   useEffect(() => {
     if (submitted && currentRequest) {
+      console.log("Setting up real-time subscription for request:", currentRequest.id);
+      
       const channel = supabase
-        .channel(`request-${currentRequest.id}`)
+        .channel(`request-updates-${currentRequest.id}`)
         .on(
           "postgres_changes",
           {
@@ -108,28 +110,43 @@ export default function GuestPage() {
             filter: `id=eq.${currentRequest.id}`,
           },
           (payload) => {
+            console.log("Real-time update received:", payload);
             const updated = payload.new as Request;
             setCurrentRequest(updated);
+            
             if (updated.status === "accepted") {
               toast({
-                title: "Request Accepted",
+                title: "Request Accepted! 🎉",
                 description: "Staff is on the way to your table!",
               });
             } else if (updated.status === "resolved") {
               toast({
-                title: "Request Completed",
+                title: "Request Completed! ✓",
                 description: "Thank you for your patience!",
               });
             }
           }
         )
-        .subscribe();
+        .subscribe((status) => {
+          console.log("Subscription status:", status);
+          if (status === "SUBSCRIBED") {
+            console.log("Successfully subscribed to real-time updates");
+          } else if (status === "CHANNEL_ERROR") {
+            console.error("Error subscribing to channel");
+            toast({
+              title: "Connection Issue",
+              description: "Real-time updates may be delayed. Please refresh if status doesn't update.",
+              variant: "destructive",
+            });
+          }
+        });
 
       return () => {
+        console.log("Cleaning up subscription");
         supabase.removeChannel(channel);
       };
     }
-  }, [submitted, currentRequest, toast]);
+  }, [submitted, currentRequest?.id, toast]);
 
   const handleSubmit = async () => {
     if (!tableNumber || !selectedType || isLoading) return;
