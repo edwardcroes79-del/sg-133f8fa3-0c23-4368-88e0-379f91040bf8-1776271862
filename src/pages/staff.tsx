@@ -135,7 +135,7 @@ export default function StaffPage() {
       const localRequests = storage.getRequests();
       const formattedRequests: Request[] = localRequests.map(req => ({
         id: req.id,
-        table_number: req.tableNumber,
+        table_number: parseInt(req.tableNumber, 10),
         request_type: req.type,
         notes: req.note,
         status: req.status,
@@ -217,33 +217,35 @@ export default function StaffPage() {
   useEffect(() => {
     loadRequests();
 
-    if (!isSupabaseConfigured()) {
+    if (isSupabaseConfigured() && supabase) {
+      const channel = supabase
+        .channel("requests-channel")
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "requests",
+          },
+          (payload) => {
+            console.log("Real-time update received:", payload);
+            loadRequests();
+          }
+        )
+        .subscribe((status) => {
+          console.log("Subscription status:", status);
+          setIsConnected(status === "SUBSCRIBED");
+        });
+
+      return () => {
+        if (channel) {
+          supabase.removeChannel(channel);
+        }
+      };
+    } else {
       const interval = setInterval(loadRequests, 5000);
       return () => clearInterval(interval);
     }
-
-    const channel = supabase!
-      .channel("requests-channel")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "requests",
-        },
-        (payload) => {
-          console.log("Real-time update received:", payload);
-          loadRequests();
-        }
-      )
-      .subscribe((status) => {
-        console.log("Subscription status:", status);
-        setIsConnected(status === "SUBSCRIBED");
-      });
-
-    return () => {
-      supabase!.removeChannel(channel);
-    };
   }, [notificationsEnabled]);
 
   const updateRequestStatus = async (id: string, status: "accepted" | "resolved") => {
