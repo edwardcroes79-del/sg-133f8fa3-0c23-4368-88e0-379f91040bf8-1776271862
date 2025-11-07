@@ -95,6 +95,7 @@ export default function GuestPage() {
     }
   }, [router.isReady, router.query.table, toast]);
 
+  // Real-time subscription + fallback polling
   useEffect(() => {
     if (submitted && currentRequest) {
       // Check if Supabase is properly initialized
@@ -108,10 +109,45 @@ export default function GuestPage() {
         return;
       }
 
-      console.log("🔔 Setting up real-time subscription for request:", currentRequest.id);
-      console.log("📊 Supabase instance:", supabase ? "initialized" : "null");
+      console.log("🔔 Setting up real-time subscription + polling for request:", currentRequest.id);
       
-      // Create a unique channel for this specific request
+      // Fallback polling mechanism (checks every 3 seconds)
+      const pollInterval = setInterval(async () => {
+        try {
+          const { data, error } = await supabase
+            .from("requests")
+            .select("*")
+            .eq("id", currentRequest.id)
+            .single();
+
+          if (error) {
+            console.error("❌ Polling error:", error);
+            return;
+          }
+
+          if (data && data.status !== currentRequest.status) {
+            console.log("🔄 Polling detected status change:", data.status);
+            setCurrentRequest(data);
+
+            // Show notification for status change
+            if (data.status === "accepted") {
+              toast({
+                title: "Request Accepted! 🎉",
+                description: "Staff is on the way to your table!",
+              });
+            } else if (data.status === "resolved") {
+              toast({
+                title: "Request Completed! ✓",
+                description: "Thank you for your patience!",
+              });
+            }
+          }
+        } catch (error) {
+          console.error("❌ Polling fetch error:", error);
+        }
+      }, 3000);
+
+      // Real-time subscription (primary method)
       const channelName = `request-updates-${currentRequest.id}`;
       
       const channel = supabase
@@ -142,13 +178,13 @@ export default function GuestPage() {
                 title: "Request Accepted! 🎉",
                 description: "Staff is on the way to your table!",
               });
-              console.log("🎉 Status changed to accepted");
+              console.log("🎉 Status changed to accepted via real-time");
             } else if (updated.status === "resolved" && currentRequest.status !== "resolved") {
               toast({
                 title: "Request Completed! ✓",
                 description: "Thank you for your patience!",
               });
-              console.log("✅ Status changed to resolved");
+              console.log("✅ Status changed to resolved via real-time");
             }
           }
         )
@@ -163,34 +199,23 @@ export default function GuestPage() {
             console.log("✅ Successfully subscribed to real-time updates");
             toast({
               title: "Connected",
-              description: "Real-time updates are active. You'll be notified when staff responds.",
+              description: "You'll be notified when staff responds.",
             });
           } else if (status === "CHANNEL_ERROR") {
-            console.error("❌ Error subscribing to channel");
-            toast({
-              title: "Connection Issue",
-              description: "Real-time updates may be delayed. Please refresh if status doesn't update.",
-              variant: "destructive",
-            });
+            console.error("❌ Error subscribing to channel - falling back to polling");
           } else if (status === "TIMED_OUT") {
-            console.error("⏱️ Subscription timed out");
-            toast({
-              title: "Connection Timeout",
-              description: "Please refresh the page to reconnect.",
-              variant: "destructive",
-            });
-          } else if (status === "CLOSED") {
-            console.log("🔌 Channel closed");
+            console.error("⏱️ Subscription timed out - polling will continue");
           }
         });
 
       // Cleanup function
       return () => {
-        console.log("🧹 Cleaning up subscription for channel:", channelName);
+        console.log("🧹 Cleaning up subscription and polling for:", channelName);
+        clearInterval(pollInterval);
         supabase.removeChannel(channel);
       };
     }
-  }, [submitted, currentRequest?.id, currentRequest?.status, toast]);
+  }, [submitted, currentRequest?.id, toast]);
 
   const handleSubmit = async () => {
     if (!tableNumber || !selectedType || isLoading) return;
