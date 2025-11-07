@@ -3,7 +3,8 @@ import { useRouter } from "next/router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ShieldCheck, Users, QrCode, LogOut, Settings, Database, Upload, CheckCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ShieldCheck, Users, QrCode, LogOut, Settings, Database, Upload, CheckCircle, AlertCircle, Copy, Check, ExternalLink } from "lucide-react";
 import { Header } from "@/components/Header";
 import { isAuthenticated, logout, getCurrentSession } from "@/lib/auth";
 import { migrateToSupabase } from "@/lib/supabase-migration";
@@ -16,6 +17,8 @@ export default function AdminDashboardPage() {
   const [username, setUsername] = useState("");
   const [isMigrating, setIsMigrating] = useState(false);
   const [migrationComplete, setMigrationComplete] = useState(false);
+  const [supabaseConfigured, setSupabaseConfigured] = useState(false);
+  const [sqlCopied, setSqlCopied] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated("super_admin")) {
@@ -27,6 +30,8 @@ export default function AdminDashboardPage() {
     if (session) {
       setUsername(session.user.username);
     }
+
+    setSupabaseConfigured(isSupabaseConfigured());
   }, [router]);
 
   const handleLogout = () => {
@@ -34,11 +39,108 @@ export default function AdminDashboardPage() {
     router.push("/");
   };
 
+  const copySqlToClipboard = async () => {
+    const sqlScript = `-- Restaurant App Database Schema
+-- Run this script in your Supabase SQL Editor
+
+-- Create requests table
+CREATE TABLE IF NOT EXISTS requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  table_number INTEGER NOT NULL,
+  request_type TEXT NOT NULL,
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'resolved')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  accepted_by TEXT,
+  accepted_at TIMESTAMP WITH TIME ZONE,
+  resolved_at TIMESTAMP WITH TIME ZONE
+);
+
+-- Create settings table
+CREATE TABLE IF NOT EXISTS settings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  key TEXT UNIQUE NOT NULL,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create staff table
+CREATE TABLE IF NOT EXISTS staff (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'staff' CHECK (role IN ('staff', 'admin')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create tables (QR codes) table
+CREATE TABLE IF NOT EXISTS table_qr (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  table_number INTEGER UNIQUE NOT NULL,
+  qr_code TEXT NOT NULL,
+  active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create indexes for better performance
+CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status);
+CREATE INDEX IF NOT EXISTS idx_requests_created_at ON requests(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_requests_table_number ON requests(table_number);
+CREATE INDEX IF NOT EXISTS idx_settings_key ON settings(key);
+CREATE INDEX IF NOT EXISTS idx_staff_username ON staff(username);
+CREATE INDEX IF NOT EXISTS idx_table_qr_table_number ON table_qr(table_number);
+
+-- Enable Row Level Security (RLS)
+ALTER TABLE requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE staff ENABLE ROW LEVEL SECURITY;
+ALTER TABLE table_qr ENABLE ROW LEVEL SECURITY;
+
+-- Create policies (allow all operations - adjust for production security)
+CREATE POLICY "Allow all operations on requests" ON requests FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all operations on settings" ON settings FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all operations on staff" ON staff FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all operations on table_qr" ON table_qr FOR ALL USING (true) WITH CHECK (true);
+
+-- Create function to update updated_at timestamp
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create triggers to auto-update updated_at
+CREATE TRIGGER update_requests_updated_at BEFORE UPDATE ON requests
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();`;
+
+    try {
+      await navigator.clipboard.writeText(sqlScript);
+      setSqlCopied(true);
+      toast({
+        title: "SQL Script Copied!",
+        description: "The SQL script has been copied to your clipboard.",
+      });
+      setTimeout(() => setSqlCopied(false), 3000);
+    } catch (error) {
+      toast({
+        title: "Copy Failed",
+        description: "Please manually copy the SQL script from the file.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleMigration = async () => {
-    if (!isSupabaseConfigured()) {
+    if (!supabaseConfigured) {
       toast({
         title: "Supabase Not Configured",
-        description: "Please add Supabase environment variables to enable database features.",
+        description: "Please complete the Supabase setup first.",
         variant: "destructive",
       });
       return;
@@ -140,7 +242,126 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {!supabaseConfigured && (
+            <Alert className="mb-6 border-amber-200 bg-amber-50">
+              <AlertCircle className="h-4 w-4 text-amber-600" />
+              <AlertDescription className="text-amber-800">
+                <strong>Action Required:</strong> Complete the Supabase setup below to enable real-time features and database synchronization.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <Card className="mb-8 border-0 shadow-lg bg-white/95 backdrop-blur-sm">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-2xl flex items-center gap-2">
+                    <Database className="w-6 h-6" />
+                    Supabase Database Setup
+                  </CardTitle>
+                  <CardDescription className="mt-2">
+                    Set up your Supabase database for real-time synchronization and data persistence
+                  </CardDescription>
+                </div>
+                {supabaseConfigured && (
+                  <Badge className="bg-green-100 text-green-800 border-green-200">
+                    <CheckCircle className="w-3 h-3 mr-1" />
+                    Connected
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-2xl border border-blue-200">
+                <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <span className="flex items-center justify-center w-6 h-6 bg-blue-500 text-white rounded-full text-sm">1</span>
+                  Run SQL Schema in Supabase
+                </h3>
+                <ol className="text-sm text-gray-700 space-y-3 ml-8 list-decimal">
+                  <li>
+                    Go to your{" "}
+                    <a 
+                      href="https://supabase.com/dashboard/project/eqbfzmsjjmuyydsdeehx" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                    >
+                      Supabase Dashboard
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </li>
+                  <li>Click on <strong>SQL Editor</strong> in the left sidebar</li>
+                  <li>Click <strong>New Query</strong></li>
+                  <li>Copy the SQL script below and paste it into the editor</li>
+                  <li>Click <strong>Run</strong> to create all necessary tables</li>
+                </ol>
+                
+                <div className="mt-4">
+                  <Button
+                    onClick={copySqlToClipboard}
+                    variant="outline"
+                    className="w-full justify-center"
+                  >
+                    {sqlCopied ? (
+                      <>
+                        <Check className="w-4 h-4 mr-2" />
+                        SQL Script Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4 mr-2" />
+                        Copy SQL Script to Clipboard
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-xs text-gray-500 mt-2 text-center">
+                    Or find the script in: <code className="bg-gray-100 px-2 py-1 rounded">src/lib/supabase-init.sql</code>
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-6 rounded-2xl border border-emerald-200">
+                <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <span className="flex items-center justify-center w-6 h-6 bg-emerald-500 text-white rounded-full text-sm">2</span>
+                  Migrate Existing Data
+                </h3>
+                
+                {migrationComplete ? (
+                  <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-green-200">
+                    <CheckCircle className="w-8 h-8 text-green-600 flex-shrink-0" />
+                    <div>
+                      <p className="font-semibold text-green-900">Migration Complete!</p>
+                      <p className="text-sm text-green-700">Your data has been successfully migrated to Supabase</p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <ul className="text-sm text-gray-700 space-y-2 mb-4 ml-8 list-disc">
+                      <li>Transfers all requests from localStorage to Supabase database</li>
+                      <li>Migrates system settings and QR codes</li>
+                      <li>Enables real-time synchronization across all devices</li>
+                      <li>Safe to run multiple times (won't create duplicates)</li>
+                    </ul>
+                    <Button
+                      onClick={handleMigration}
+                      disabled={isMigrating || !supabaseConfigured}
+                      className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-md"
+                    >
+                      <Upload className="w-4 h-4 mr-2" />
+                      {isMigrating ? "Migrating..." : "Migrate Data to Supabase"}
+                    </Button>
+                    {!supabaseConfigured && (
+                      <p className="text-xs text-amber-600 mt-2 text-center">
+                        Complete step 1 first before migrating data
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
             {adminCards.map((card) => {
               const Icon = card.icon;
               return (
@@ -171,52 +392,7 @@ export default function AdminDashboardPage() {
             })}
           </div>
 
-          <Card className="mt-8 border-0 shadow-lg bg-white/95 backdrop-blur-sm">
-            <CardHeader>
-              <CardTitle className="text-xl flex items-center gap-2">
-                <Database className="w-5 h-5" />
-                Supabase Migration
-              </CardTitle>
-              <CardDescription>
-                Transfer your existing data from localStorage to Supabase for real-time synchronization
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {migrationComplete ? (
-                <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-6 rounded-2xl border border-green-200 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <CheckCircle className="w-8 h-8 text-green-600" />
-                    <div>
-                      <p className="font-semibold text-green-900">Migration Complete!</p>
-                      <p className="text-sm text-green-700">Your data has been successfully migrated to Supabase</p>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-xl border border-blue-200">
-                    <h4 className="font-semibold text-gray-900 mb-2">What this does:</h4>
-                    <ul className="text-sm text-gray-700 space-y-1 ml-4 list-disc">
-                      <li>Transfers all requests from localStorage to Supabase database</li>
-                      <li>Enables real-time synchronization across all devices</li>
-                      <li>Preserves all existing request data and statuses</li>
-                      <li>Safe to run multiple times (won't create duplicates)</li>
-                    </ul>
-                  </div>
-                  <Button
-                    onClick={handleMigration}
-                    disabled={isMigrating}
-                    className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 shadow-md"
-                  >
-                    <Upload className="w-4 h-4 mr-2" />
-                    {isMigrating ? "Migrating..." : "Migrate Data to Supabase"}
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="mt-8 border-0 shadow-lg bg-white/95 backdrop-blur-sm">
+          <Card className="border-0 shadow-lg bg-white/95 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-xl">Quick Stats</CardTitle>
             </CardHeader>
@@ -238,10 +414,12 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="bg-gradient-to-br from-emerald-50 to-teal-50 p-6 rounded-2xl border border-emerald-100">
                   <div className="flex items-center gap-3 mb-2">
-                    <Settings className="w-5 h-5 text-emerald-600" />
-                    <p className="text-sm font-medium text-gray-600">System Status</p>
+                    <Database className="w-5 h-5 text-emerald-600" />
+                    <p className="text-sm font-medium text-gray-600">Database Status</p>
                   </div>
-                  <p className="text-lg font-bold text-emerald-600">Active</p>
+                  <p className="text-lg font-bold text-emerald-600">
+                    {supabaseConfigured ? "Connected" : "Not Connected"}
+                  </p>
                 </div>
               </div>
             </CardContent>
