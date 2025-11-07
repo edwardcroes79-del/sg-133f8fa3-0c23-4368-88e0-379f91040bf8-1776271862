@@ -97,13 +97,30 @@ export default function GuestPage() {
 
   useEffect(() => {
     if (submitted && currentRequest) {
+      // Check if Supabase is properly initialized
+      if (!supabase) {
+        console.error("❌ Supabase is not initialized. Real-time updates will not work.");
+        toast({
+          title: "Real-time Updates Unavailable",
+          description: "Please check your Supabase configuration. You may need to refresh manually to see status updates.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       console.log("🔔 Setting up real-time subscription for request:", currentRequest.id);
+      console.log("📊 Supabase instance:", supabase ? "initialized" : "null");
       
       // Create a unique channel for this specific request
-      const channelName = `request-${currentRequest.id}`;
+      const channelName = `request-updates-${currentRequest.id}`;
       
       const channel = supabase
-        .channel(channelName)
+        .channel(channelName, {
+          config: {
+            broadcast: { self: true },
+            presence: { key: currentRequest.id },
+          },
+        })
         .on(
           "postgres_changes",
           {
@@ -135,11 +152,19 @@ export default function GuestPage() {
             }
           }
         )
-        .subscribe((status) => {
+        .subscribe((status, err) => {
           console.log("📡 Subscription status:", status, "for channel:", channelName);
+          
+          if (err) {
+            console.error("❌ Subscription error:", err);
+          }
           
           if (status === "SUBSCRIBED") {
             console.log("✅ Successfully subscribed to real-time updates");
+            toast({
+              title: "Connected",
+              description: "Real-time updates are active. You'll be notified when staff responds.",
+            });
           } else if (status === "CHANNEL_ERROR") {
             console.error("❌ Error subscribing to channel");
             toast({
@@ -149,6 +174,11 @@ export default function GuestPage() {
             });
           } else if (status === "TIMED_OUT") {
             console.error("⏱️ Subscription timed out");
+            toast({
+              title: "Connection Timeout",
+              description: "Please refresh the page to reconnect.",
+              variant: "destructive",
+            });
           } else if (status === "CLOSED") {
             console.log("🔌 Channel closed");
           }
