@@ -133,11 +133,18 @@ export default function StaffPage() {
   const loadRequests = async () => {
     if (!isSupabaseConfigured()) {
       const localRequests = storage.getRequests();
-      const formattedRequests = localRequests.map(req => ({
-        ...req,
-        created_at: req.timestamp,
-        updated_at: req.timestamp
-      })) as Request[];
+      const formattedRequests: Request[] = localRequests.map(req => ({
+        id: req.id,
+        table_number: req.tableNumber,
+        request_type: req.type,
+        notes: req.note,
+        status: req.status,
+        created_at: new Date(req.timestamp).toISOString(),
+        updated_at: new Date(req.timestamp).toISOString(),
+        accepted_at: null,
+        resolved_at: null,
+        accepted_by: null,
+      }));
       
       const newPendingCount = formattedRequests.filter((r) => r.status === "pending").length;
       setCurrentPendingCount(newPendingCount);
@@ -349,7 +356,7 @@ export default function StaffPage() {
   const clearAll = async () => {
     if (!isSupabaseConfigured()) {
       setRequests([]);
-      storage.clearRequests();
+      storage.clearAll();
       toast({
         title: "All Cleared",
         description: "All requests have been removed",
