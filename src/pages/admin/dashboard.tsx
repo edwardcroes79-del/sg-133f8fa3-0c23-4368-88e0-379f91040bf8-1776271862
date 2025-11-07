@@ -7,6 +7,7 @@ import { ShieldCheck, Users, QrCode, LogOut, Settings, Database, Upload, CheckCi
 import { Header } from "@/components/Header";
 import { isAuthenticated, logout, getCurrentSession } from "@/lib/auth";
 import { migrateToSupabase } from "@/lib/supabase-migration";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AdminDashboardPage() {
@@ -34,6 +35,15 @@ export default function AdminDashboardPage() {
   };
 
   const handleMigration = async () => {
+    if (!isSupabaseConfigured()) {
+      toast({
+        title: "Supabase Not Configured",
+        description: "Please add Supabase environment variables to enable database features.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsMigrating(true);
     try {
       const result = await migrateToSupabase();
@@ -42,7 +52,7 @@ export default function AdminDashboardPage() {
         setMigrationComplete(true);
         toast({
           title: "Migration Complete!",
-          description: `Successfully migrated ${result.migratedCount} requests to Supabase.`,
+          description: result.message,
         });
       } else {
         toast({

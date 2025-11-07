@@ -9,6 +9,7 @@ import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
 import { storage, RequestType } from "@/lib/storage";
 import { supabase, Request } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { 
   playNotificationSound, 
   requestBrowserNotification, 
@@ -130,8 +131,44 @@ export default function StaffPage() {
   };
 
   const loadRequests = async () => {
+    if (!isSupabaseConfigured()) {
+      const localRequests = storage.getRequests();
+      const formattedRequests = localRequests.map(req => ({
+        ...req,
+        created_at: req.timestamp,
+        updated_at: req.timestamp
+      })) as Request[];
+      
+      const newPendingCount = formattedRequests.filter((r) => r.status === "pending").length;
+      setCurrentPendingCount(newPendingCount);
+      setRequests(formattedRequests);
+      setLastUpdate(new Date());
+
+      if (newPendingCount > previousPendingCount.current) {
+        setPendingCountChanged(true);
+        setTimeout(() => setPendingCountChanged(false), 2000);
+
+        if (notificationsEnabled) {
+          const newRequests = newPendingCount - previousPendingCount.current;
+          showNotification(
+            "New Service Request",
+            `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
+          );
+          playNotificationSound();
+          vibrateDevice(400);
+          toast({
+            title: "New Request",
+            description: `${newRequests} new service request${newRequests > 1 ? "s" : ""}`,
+          });
+        }
+      }
+
+      previousPendingCount.current = newPendingCount;
+      return;
+    }
+
     try {
-      const { data, error } = await supabase
+      const { data, error } = await supabase!
         .from("requests")
         .select("*")
         .order("created_at", { ascending: false });
@@ -173,7 +210,12 @@ export default function StaffPage() {
   useEffect(() => {
     loadRequests();
 
-    const channel = supabase
+    if (!isSupabaseConfigured()) {
+      const interval = setInterval(loadRequests, 5000);
+      return () => clearInterval(interval);
+    }
+
+    const channel = supabase!
       .channel("requests-channel")
       .on(
         "postgres_changes",
@@ -193,11 +235,39 @@ export default function StaffPage() {
       });
 
     return () => {
-      supabase.removeChannel(channel);
+      supabase!.removeChannel(channel);
     };
   }, [notificationsEnabled]);
 
   const updateRequestStatus = async (id: string, status: "accepted" | "resolved") => {
+    if (!isSupabaseConfigured()) {
+      const updated = requests.map((req) => {
+        if (req.id === id) {
+          const updatedReq = { ...req, status };
+          if (status === "accepted") {
+            updatedReq.accepted_at = new Date().toISOString();
+            updatedReq.accepted_by = "staff";
+          } else if (status === "resolved") {
+            updatedReq.resolved_at = new Date().toISOString();
+          }
+          storage.updateRequest(id, updatedReq);
+          return updatedReq;
+        }
+        return req;
+      });
+      setRequests(updated);
+
+      if (status === "accepted") {
+        vibrateDevice(200);
+      }
+
+      toast({
+        title: status === "accepted" ? "Request Accepted" : "Request Resolved",
+        description: `The request has been ${status}`,
+      });
+      return;
+    }
+
     try {
       const updateData: any = { status };
       
@@ -208,7 +278,7 @@ export default function StaffPage() {
         updateData.resolved_at = new Date().toISOString();
       }
 
-      const { error } = await supabase
+      const { error } = await supabase!
         .from("requests")
         .update(updateData)
         .eq("id", id);
@@ -239,8 +309,20 @@ export default function StaffPage() {
   };
 
   const deleteRequest = async (id: string) => {
+    if (!isSupabaseConfigured()) {
+      const updated = requests.filter((req) => req.id !== id);
+      setRequests(updated);
+      storage.deleteRequest(id);
+
+      toast({
+        title: "Request Deleted",
+        description: "The request has been removed",
+      });
+      return;
+    }
+
     try {
-      const { error } = await supabase
+      const { error } = await supabase!
         .from("requests")
         .delete()
         .eq("id", id);
@@ -265,8 +347,18 @@ export default function StaffPage() {
   };
 
   const clearAll = async () => {
+    if (!isSupabaseConfigured()) {
+      setRequests([]);
+      storage.clearRequests();
+      toast({
+        title: "All Cleared",
+        description: "All requests have been removed",
+      });
+      return;
+    }
+
     try {
-      const { error } = await supabase
+      const { error } = await supabase!
         .from("requests")
         .delete()
         .neq("id", "00000000-0000-0000-0000-000000000000");
