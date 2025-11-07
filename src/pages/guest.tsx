@@ -1,5 +1,4 @@
-
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,6 +32,14 @@ export default function GuestPage() {
   const [currentRequest, setCurrentRequest] = useState<Request | null>(null);
   const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  
+  // Use ref to track the latest request for polling
+  const currentRequestRef = useRef<Request | null>(null);
+
+  // Update ref whenever currentRequest changes
+  useEffect(() => {
+    currentRequestRef.current = currentRequest;
+  }, [currentRequest]);
 
   const getIconComponent = (id: string) => {
     const iconMap: Record<string, typeof Droplets> = {
@@ -95,7 +102,7 @@ export default function GuestPage() {
     }
   }, [router.isReady, router.query.table, toast]);
 
-  // Real-time subscription + fallback polling with improved dependency tracking
+  // Real-time subscription + fallback polling with ref-based status tracking
   useEffect(() => {
     if (submitted && currentRequest) {
       // Check if Supabase is properly initialized
@@ -119,14 +126,24 @@ export default function GuestPage() {
         table: currentRequest.table_number
       });
       
-      // Fallback polling mechanism (checks every 3 seconds)
+      // Fallback polling mechanism (checks every 3 seconds) - NOW WITH REF FIX
       const pollInterval = setInterval(async () => {
         try {
-          console.log("🔄 Polling for updates...");
+          const latestRequest = currentRequestRef.current;
+          if (!latestRequest) {
+            console.log("⚠️ No current request in ref, skipping poll");
+            return;
+          }
+
+          console.log("🔄 Polling for updates...", {
+            requestId: latestRequest.id,
+            currentStatus: latestRequest.status
+          });
+          
           const { data, error } = await supabase
             .from("requests")
             .select("*")
-            .eq("id", currentRequest.id)
+            .eq("id", latestRequest.id)
             .single();
 
           if (error) {
@@ -135,16 +152,18 @@ export default function GuestPage() {
           }
 
           console.log("📊 Polling result:", {
-            currentStatus: currentRequest.status,
+            currentStatus: latestRequest.status,
             fetchedStatus: data?.status,
-            changed: data && data.status !== currentRequest.status
+            statusChanged: data && data.status !== latestRequest.status
           });
 
-          if (data && data.status !== currentRequest.status) {
+          if (data && data.status !== latestRequest.status) {
             console.log("🔄 ✅ Polling detected status change:", {
-              from: currentRequest.status,
+              from: latestRequest.status,
               to: data.status
             });
+            
+            // Update state
             setCurrentRequest(data);
 
             // Show notification for status change
@@ -159,6 +178,8 @@ export default function GuestPage() {
                 description: "Thank you for your patience!",
               });
             }
+          } else {
+            console.log("📊 No status change detected");
           }
         } catch (error) {
           console.error("❌ Polling fetch error:", error);
@@ -197,13 +218,14 @@ export default function GuestPage() {
             setCurrentRequest(updated);
             
             // Show appropriate notification based on status
-            if (updated.status === "accepted" && currentRequest.status !== "accepted") {
+            const oldRequest = currentRequestRef.current;
+            if (updated.status === "accepted" && oldRequest?.status !== "accepted") {
               toast({
                 title: "Request Accepted! 🎉",
                 description: "Staff is on the way to your table!",
               });
               console.log("🎉 Status changed to accepted via real-time");
-            } else if (updated.status === "resolved" && currentRequest.status !== "resolved") {
+            } else if (updated.status === "resolved" && oldRequest?.status !== "resolved") {
               toast({
                 title: "Request Completed! ✓",
                 description: "Thank you for your patience!",
@@ -249,7 +271,7 @@ export default function GuestPage() {
         supabase.removeChannel(channel);
       };
     }
-  }, [submitted, currentRequest, toast]);
+  }, [submitted, currentRequest?.id, toast]);
 
   const handleSubmit = async () => {
     if (!tableNumber || !selectedType || isLoading) return;
