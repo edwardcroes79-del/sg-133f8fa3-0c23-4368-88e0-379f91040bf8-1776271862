@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,10 +9,19 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Droplets, Receipt, HandHelping, Send, Check, Sparkles } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
-import { storage, Request, RequestType } from "@/lib/storage";
-import { PUSHER_EVENTS } from "@/lib/pusher";
+import { storage, RequestType } from "@/lib/storage";
+import { supabase } from "@/lib/supabase";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+
+interface Request {
+  id: string;
+  table_number: number;
+  request_type: string;
+  notes?: string;
+  status: "pending" | "accepted" | "resolved";
+  created_at: string;
+}
 
 export default function GuestPage() {
   const router = useRouter();
@@ -22,6 +32,7 @@ export default function GuestPage() {
   const [submitted, setSubmitted] = useState(false);
   const [currentRequest, setCurrentRequest] = useState<Request | null>(null);
   const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
   const getIconComponent = (id: string) => {
     const iconMap: Record<string, typeof Droplets> = {
@@ -47,8 +58,30 @@ export default function GuestPage() {
   };
 
   useEffect(() => {
-    const loadedTypes = storage.getEnabledRequestTypes();
-    setRequestTypes(loadedTypes);
+    const loadRequestTypes = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("settings")
+          .select("value")
+          .eq("key", "request_types")
+          .single();
+
+        if (data && data.value) {
+          const types = Array.isArray(data.value) ? data.value : [];
+          const enabledTypes = types.filter((t: RequestType) => t.enabled);
+          setRequestTypes(enabledTypes);
+        } else {
+          const defaultTypes = storage.getEnabledRequestTypes();
+          setRequestTypes(defaultTypes);
+        }
+      } catch (error) {
+        console.error("Error loading request types:", error);
+        const defaultTypes = storage.getEnabledRequestTypes();
+        setRequestTypes(defaultTypes);
+      }
+    };
+
+    loadRequestTypes();
   }, []);
 
   useEffect(() => {
@@ -64,64 +97,80 @@ export default function GuestPage() {
 
   useEffect(() => {
     if (submitted && currentRequest) {
-      const interval = setInterval(() => {
-        const requests = storage.getRequests();
-        const updated = requests.find((r: Request) => r.id === currentRequest.id);
-        if (updated && updated.status !== currentRequest.status) {
-          setCurrentRequest(updated);
-          if (updated.status === "accepted") {
-            toast({
-              title: "Request Accepted",
-              description: "Staff is on the way to your table!",
-            });
-          } else if (updated.status === "resolved") {
-            toast({
-              title: "Request Completed",
-              description: "Thank you for your patience!",
-            });
+      const channel = supabase
+        .channel(`request-${currentRequest.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "requests",
+            filter: `id=eq.${currentRequest.id}`,
+          },
+          (payload) => {
+            const updated = payload.new as Request;
+            setCurrentRequest(updated);
+            if (updated.status === "accepted") {
+              toast({
+                title: "Request Accepted",
+                description: "Staff is on the way to your table!",
+              });
+            } else if (updated.status === "resolved") {
+              toast({
+                title: "Request Completed",
+                description: "Thank you for your patience!",
+              });
+            }
           }
-        }
-      }, 1000);
-      return () => clearInterval(interval);
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
     }
   }, [submitted, currentRequest, toast]);
 
   const handleSubmit = async () => {
-    if (!tableNumber || !selectedType) return;
+    if (!tableNumber || !selectedType || isLoading) return;
 
+    setIsLoading(true);
     const selectedRequestType = requestTypes.find(rt => rt.id === selectedType);
     const requestLabel = selectedRequestType?.label || selectedType;
 
-    const newRequest: Request = {
-      id: Date.now().toString(),
-      tableNumber,
-      type: requestLabel,
-      note,
-      status: "pending",
-      timestamp: Date.now(),
-    };
-
-    storage.addRequest(newRequest);
-    setCurrentRequest(newRequest);
-    setSubmitted(true);
-
     try {
-      await fetch("/api/pusher/trigger-request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          event: PUSHER_EVENTS.NEW_REQUEST,
-          data: newRequest,
-        }),
+      const { data, error } = await supabase
+        .from("requests")
+        .insert([
+          {
+            table_number: parseInt(tableNumber),
+            request_type: requestLabel,
+            notes: note || null,
+            status: "pending",
+          },
+        ])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setCurrentRequest(data);
+      setSubmitted(true);
+
+      toast({
+        title: "Request Sent",
+        description: "Your request has been sent to the staff",
       });
     } catch (error) {
-      console.error("Failed to send real-time notification:", error);
+      console.error("Error submitting request:", error);
+      toast({
+        title: "Error",
+        description: "Failed to send request. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
     }
-
-    toast({
-      title: "Request Sent",
-      description: "Your request has been sent to the staff",
-    });
   };
 
   const handleNewRequest = () => {
@@ -179,7 +228,7 @@ export default function GuestPage() {
                 <CardTitle className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
                   Request Submitted
                 </CardTitle>
-                <CardDescription className="text-xl mt-2">Table {currentRequest.tableNumber}</CardDescription>
+                <CardDescription className="text-xl mt-2">Table {currentRequest.table_number}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6 px-6 pb-8">
                 <div className="text-center">
@@ -192,12 +241,12 @@ export default function GuestPage() {
                 <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-6 rounded-2xl space-y-4 shadow-inner">
                   <div className="flex justify-between items-center">
                     <span className="font-semibold text-gray-700">Request:</span>
-                    <span className="capitalize text-lg font-medium text-gray-900">{currentRequest.type}</span>
+                    <span className="capitalize text-lg font-medium text-gray-900">{currentRequest.request_type}</span>
                   </div>
-                  {currentRequest.note && (
+                  {currentRequest.notes && (
                     <div className="flex flex-col gap-2 pt-2 border-t border-gray-200">
                       <span className="font-semibold text-gray-700">Note:</span>
-                      <span className="text-base text-gray-600 italic bg-white p-3 rounded-lg">"{currentRequest.note}"</span>
+                      <span className="text-base text-gray-600 italic bg-white p-3 rounded-lg">"{currentRequest.notes}"</span>
                     </div>
                   )}
                   <div className="flex justify-between items-center pt-2 border-t border-gray-200">
@@ -274,7 +323,7 @@ export default function GuestPage() {
 
               <div className="space-y-4">
                 <Label className="text-base font-semibold text-gray-700">What do you need?</Label>
-                <div className={`grid gap-4 ${requestTypes.length <= 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'}`}>
+                <div className={`grid gap-4 ${requestTypes.length <= 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"}`}>
                   {requestTypes.map((type, index) => {
                     const Icon = getIconComponent(type.id);
                     const { gradient, bgGradient } = getGradients(index);
@@ -334,12 +383,12 @@ export default function GuestPage() {
 
               <Button
                 onClick={handleSubmit}
-                disabled={!tableNumber || !selectedType}
+                disabled={!tableNumber || !selectedType || isLoading}
                 className="w-full h-16 text-lg font-semibold bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transition-all disabled:shadow-none"
                 size="lg"
               >
                 <Send className="w-5 h-5 mr-2" />
-                Send Request
+                {isLoading ? "Sending..." : "Send Request"}
               </Button>
             </CardContent>
           </Card>
