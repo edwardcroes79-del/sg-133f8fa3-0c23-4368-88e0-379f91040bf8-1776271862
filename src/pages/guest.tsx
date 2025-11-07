@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ArrowLeft, Droplets, Receipt, HandHelping, Send, Check, Sparkles, Wifi, WifiOff, RefreshCw } from "lucide-react";
+import { ArrowLeft, Droplets, Receipt, HandHelping, Send, Check, Sparkles, Wifi, WifiOff, RefreshCw, ExternalLink } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
 import { storage, RequestType } from "@/lib/storage";
@@ -391,27 +391,51 @@ export default function GuestPage() {
                 ? "border-blue-200 bg-blue-50"
                 : "border-yellow-200 bg-yellow-50"
             }`}>
-              <AlertDescription className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {realtimeStatus === "connected" ? (
-                    <>
-                      <Wifi className="w-4 h-4 text-green-600" />
-                      <span className="text-green-800 font-medium">Real-time: Connected</span>
-                    </>
-                  ) : realtimeStatus === "connecting" ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 text-blue-600 animate-spin" />
-                      <span className="text-blue-800 font-medium">Real-time: Connecting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <WifiOff className="w-4 h-4 text-yellow-600" />
-                      <span className="text-yellow-800 font-medium">Polling Mode (checking every 3s)</span>
-                    </>
+              <AlertDescription>
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {realtimeStatus === "connected" ? (
+                        <>
+                          <Wifi className="w-4 h-4 text-green-600" />
+                          <span className="text-green-800 font-medium">Real-time: Connected</span>
+                        </>
+                      ) : realtimeStatus === "connecting" ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 text-blue-600 animate-spin" />
+                          <span className="text-blue-800 font-medium">Real-time: Connecting...</span>
+                        </>
+                      ) : (
+                        <>
+                          <WifiOff className="w-4 h-4 text-yellow-600" />
+                          <span className="text-yellow-800 font-medium">Polling Mode (checking every 3s)</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="text-xs text-gray-600">
+                      Polls: {pollingCount} {lastUpdate && `• Updated: ${lastUpdate.toLocaleTimeString()}`}
+                    </div>
+                  </div>
+                  
+                  {realtimeStatus !== "connected" && (
+                    <div className="pt-2 border-t border-yellow-300">
+                      <p className="text-sm text-yellow-800 mb-2">
+                        <strong>Enable Instant Updates:</strong> Real-time replication is not enabled in your Supabase database.
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full sm:w-auto bg-white hover:bg-yellow-50 border-yellow-400 text-yellow-800 hover:text-yellow-900"
+                        onClick={() => window.open("https://supabase.com/dashboard/project/eqbfzmsjjmuyydsdeehx/database/replication", "_blank")}
+                      >
+                        <ExternalLink className="w-4 h-4 mr-2" />
+                        Enable Replication in Supabase
+                      </Button>
+                      <p className="text-xs text-yellow-700 mt-2">
+                        After enabling, refresh this page to use real-time updates
+                      </p>
+                    </div>
                   )}
-                </div>
-                <div className="text-xs text-gray-600">
-                  Polls: {pollingCount} {lastUpdate && `• Updated: ${lastUpdate.toLocaleTimeString()}`}
                 </div>
               </AlertDescription>
             </Alert>
