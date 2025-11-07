@@ -3,13 +3,18 @@ import { useRouter } from "next/router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ShieldCheck, Users, QrCode, LogOut, Settings } from "lucide-react";
+import { ShieldCheck, Users, QrCode, LogOut, Settings, Database, Upload, CheckCircle } from "lucide-react";
 import { Header } from "@/components/Header";
 import { isAuthenticated, logout, getCurrentSession } from "@/lib/auth";
+import { migrateToSupabase } from "@/lib/supabase-migration";
+import { useToast } from "@/hooks/use-toast";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [username, setUsername] = useState("");
+  const [isMigrating, setIsMigrating] = useState(false);
+  const [migrationComplete, setMigrationComplete] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated("super_admin")) {
@@ -26,6 +31,34 @@ export default function AdminDashboardPage() {
   const handleLogout = () => {
     logout();
     router.push("/");
+  };
+
+  const handleMigration = async () => {
+    setIsMigrating(true);
+    try {
+      const result = await migrateToSupabase();
+      
+      if (result.success) {
+        setMigrationComplete(true);
+        toast({
+          title: "Migration Complete!",
+          description: `Successfully migrated ${result.migratedCount} requests to Supabase.`,
+        });
+      } else {
+        toast({
+          title: "Migration Info",
+          description: result.message,
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Migration Failed",
+        description: "An error occurred during migration. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsMigrating(false);
+    }
   };
 
   const adminCards = [
@@ -127,6 +160,51 @@ export default function AdminDashboardPage() {
               );
             })}
           </div>
+
+          <Card className="mt-8 border-0 shadow-lg bg-white/95 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle className="text-xl flex items-center gap-2">
+                <Database className="w-5 h-5" />
+                Supabase Migration
+              </CardTitle>
+              <CardDescription>
+                Transfer your existing data from localStorage to Supabase for real-time synchronization
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {migrationComplete ? (
+                <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-6 rounded-2xl border border-green-200 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle className="w-8 h-8 text-green-600" />
+                    <div>
+                      <p className="font-semibold text-green-900">Migration Complete!</p>
+                      <p className="text-sm text-green-700">Your data has been successfully migrated to Supabase</p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-xl border border-blue-200">
+                    <h4 className="font-semibold text-gray-900 mb-2">What this does:</h4>
+                    <ul className="text-sm text-gray-700 space-y-1 ml-4 list-disc">
+                      <li>Transfers all requests from localStorage to Supabase database</li>
+                      <li>Enables real-time synchronization across all devices</li>
+                      <li>Preserves all existing request data and statuses</li>
+                      <li>Safe to run multiple times (won't create duplicates)</li>
+                    </ul>
+                  </div>
+                  <Button
+                    onClick={handleMigration}
+                    disabled={isMigrating}
+                    className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 shadow-md"
+                  >
+                    <Upload className="w-4 h-4 mr-2" />
+                    {isMigrating ? "Migrating..." : "Migrate Data to Supabase"}
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <Card className="mt-8 border-0 shadow-lg bg-white/95 backdrop-blur-sm">
             <CardHeader>
