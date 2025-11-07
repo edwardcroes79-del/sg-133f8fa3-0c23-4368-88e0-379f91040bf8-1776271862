@@ -44,16 +44,19 @@ const defaultFooterSettings: FooterSettings = {
 
 export function Footer() {
   const [settings, setSettings] = useState<FooterSettings>(defaultFooterSettings);
+  const [mounted, setMounted] = useState(false);
+  const [currentDay, setCurrentDay] = useState("");
 
   useEffect(() => {
+    setMounted(true);
     const savedSettings = localStorage.getItem("footer_settings");
     if (savedSettings) {
       setSettings(JSON.parse(savedSettings));
     }
+    setCurrentDay(new Date().toLocaleDateString("en-US", { weekday: "long" }));
   }, []);
 
-  const currentDay = new Date().toLocaleDateString("en-US", { weekday: "long" });
-  const todayHours = settings.operatingHours[currentDay];
+  const todayHours = currentDay ? settings.operatingHours[currentDay] : null;
 
   return (
     <footer className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white mt-auto">
@@ -148,7 +151,7 @@ export function Footer() {
           {/* Operating Hours */}
           <div className="space-y-4">
             <h4 className="text-lg font-semibold text-orange-400 mb-4">Operating Hours</h4>
-            {todayHours && (
+            {mounted && todayHours && currentDay && (
               <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-3 mb-3">
                 <div className="flex items-center gap-2 text-orange-400 mb-1">
                   <Clock className="w-4 h-4" />
@@ -164,7 +167,7 @@ export function Footer() {
                 <div
                   key={day}
                   className={`flex justify-between text-sm ${
-                    day === currentDay ? "text-orange-400 font-semibold" : "text-slate-400"
+                    mounted && day === currentDay ? "text-orange-400 font-semibold" : "text-slate-400"
                   }`}
                 >
                   <span>{day}</span>
