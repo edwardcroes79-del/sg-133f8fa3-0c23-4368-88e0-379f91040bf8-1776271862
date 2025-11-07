@@ -97,10 +97,13 @@ export default function GuestPage() {
 
   useEffect(() => {
     if (submitted && currentRequest) {
-      console.log("Setting up real-time subscription for request:", currentRequest.id);
+      console.log("🔔 Setting up real-time subscription for request:", currentRequest.id);
+      
+      // Create a unique channel for this specific request
+      const channelName = `request-${currentRequest.id}`;
       
       const channel = supabase
-        .channel(`request-updates-${currentRequest.id}`)
+        .channel(channelName)
         .on(
           "postgres_changes",
           {
@@ -110,43 +113,54 @@ export default function GuestPage() {
             filter: `id=eq.${currentRequest.id}`,
           },
           (payload) => {
-            console.log("Real-time update received:", payload);
+            console.log("✅ Real-time update received:", payload);
             const updated = payload.new as Request;
+            
+            // Immediately update the current request state
             setCurrentRequest(updated);
             
-            if (updated.status === "accepted") {
+            // Show appropriate notification based on status
+            if (updated.status === "accepted" && currentRequest.status !== "accepted") {
               toast({
                 title: "Request Accepted! 🎉",
                 description: "Staff is on the way to your table!",
               });
-            } else if (updated.status === "resolved") {
+              console.log("🎉 Status changed to accepted");
+            } else if (updated.status === "resolved" && currentRequest.status !== "resolved") {
               toast({
                 title: "Request Completed! ✓",
                 description: "Thank you for your patience!",
               });
+              console.log("✅ Status changed to resolved");
             }
           }
         )
         .subscribe((status) => {
-          console.log("Subscription status:", status);
+          console.log("📡 Subscription status:", status, "for channel:", channelName);
+          
           if (status === "SUBSCRIBED") {
-            console.log("Successfully subscribed to real-time updates");
+            console.log("✅ Successfully subscribed to real-time updates");
           } else if (status === "CHANNEL_ERROR") {
-            console.error("Error subscribing to channel");
+            console.error("❌ Error subscribing to channel");
             toast({
               title: "Connection Issue",
               description: "Real-time updates may be delayed. Please refresh if status doesn't update.",
               variant: "destructive",
             });
+          } else if (status === "TIMED_OUT") {
+            console.error("⏱️ Subscription timed out");
+          } else if (status === "CLOSED") {
+            console.log("🔌 Channel closed");
           }
         });
 
+      // Cleanup function
       return () => {
-        console.log("Cleaning up subscription");
+        console.log("🧹 Cleaning up subscription for channel:", channelName);
         supabase.removeChannel(channel);
       };
     }
-  }, [submitted, currentRequest?.id, toast]);
+  }, [submitted, currentRequest?.id, currentRequest?.status, toast]);
 
   const handleSubmit = async () => {
     if (!tableNumber || !selectedType || isLoading) return;
