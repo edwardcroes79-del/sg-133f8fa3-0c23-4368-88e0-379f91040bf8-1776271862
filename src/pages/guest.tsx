@@ -95,25 +95,34 @@ export default function GuestPage() {
     }
   }, [router.isReady, router.query.table, toast]);
 
-  // Real-time subscription + fallback polling
+  // Real-time subscription + fallback polling with improved dependency tracking
   useEffect(() => {
     if (submitted && currentRequest) {
       // Check if Supabase is properly initialized
       if (!supabase) {
         console.error("❌ Supabase is not initialized. Real-time updates will not work.");
+        console.error("📋 Environment check:", {
+          hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+          hasKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        });
         toast({
           title: "Real-time Updates Unavailable",
-          description: "Please check your Supabase configuration. You may need to refresh manually to see status updates.",
+          description: "Using polling fallback. Status will update every 3 seconds.",
           variant: "destructive",
         });
         return;
       }
 
-      console.log("🔔 Setting up real-time subscription + polling for request:", currentRequest.id);
+      console.log("🔔 Setting up real-time subscription + polling for request:", {
+        id: currentRequest.id,
+        status: currentRequest.status,
+        table: currentRequest.table_number
+      });
       
       // Fallback polling mechanism (checks every 3 seconds)
       const pollInterval = setInterval(async () => {
         try {
+          console.log("🔄 Polling for updates...");
           const { data, error } = await supabase
             .from("requests")
             .select("*")
@@ -125,8 +134,17 @@ export default function GuestPage() {
             return;
           }
 
+          console.log("📊 Polling result:", {
+            currentStatus: currentRequest.status,
+            fetchedStatus: data?.status,
+            changed: data && data.status !== currentRequest.status
+          });
+
           if (data && data.status !== currentRequest.status) {
-            console.log("🔄 Polling detected status change:", data.status);
+            console.log("🔄 ✅ Polling detected status change:", {
+              from: currentRequest.status,
+              to: data.status
+            });
             setCurrentRequest(data);
 
             // Show notification for status change
@@ -150,6 +168,8 @@ export default function GuestPage() {
       // Real-time subscription (primary method)
       const channelName = `request-updates-${currentRequest.id}`;
       
+      console.log("📡 Creating Supabase channel:", channelName);
+      
       const channel = supabase
         .channel(channelName, {
           config: {
@@ -166,7 +186,11 @@ export default function GuestPage() {
             filter: `id=eq.${currentRequest.id}`,
           },
           (payload) => {
-            console.log("✅ Real-time update received:", payload);
+            console.log("✅ 🔥 Real-time update received:", {
+              old: payload.old,
+              new: payload.new,
+              eventType: payload.eventType
+            });
             const updated = payload.new as Request;
             
             // Immediately update the current request state
@@ -189,22 +213,32 @@ export default function GuestPage() {
           }
         )
         .subscribe((status, err) => {
-          console.log("📡 Subscription status:", status, "for channel:", channelName);
+          console.log("📡 Subscription status changed:", {
+            status,
+            error: err,
+            channel: channelName,
+            timestamp: new Date().toISOString()
+          });
           
           if (err) {
-            console.error("❌ Subscription error:", err);
+            console.error("❌ Subscription error details:", err);
           }
           
           if (status === "SUBSCRIBED") {
-            console.log("✅ Successfully subscribed to real-time updates");
-            toast({
-              title: "Connected",
-              description: "You'll be notified when staff responds.",
+            console.log("✅ ✅ Successfully subscribed to real-time updates");
+            console.log("📋 Subscription details:", {
+              channel: channelName,
+              requestId: currentRequest.id,
+              table: "requests",
+              filter: `id=eq.${currentRequest.id}`
             });
           } else if (status === "CHANNEL_ERROR") {
-            console.error("❌ Error subscribing to channel - falling back to polling");
+            console.error("❌ CHANNEL_ERROR - Real-time may not be enabled on your Supabase table");
+            console.error("📚 To enable: Supabase Dashboard → Database → Replication → Enable for 'requests' table");
           } else if (status === "TIMED_OUT") {
             console.error("⏱️ Subscription timed out - polling will continue");
+          } else if (status === "CLOSED") {
+            console.log("🔌 Channel closed normally");
           }
         });
 
@@ -215,7 +249,7 @@ export default function GuestPage() {
         supabase.removeChannel(channel);
       };
     }
-  }, [submitted, currentRequest?.id, toast]);
+  }, [submitted, currentRequest, toast]);
 
   const handleSubmit = async () => {
     if (!tableNumber || !selectedType || isLoading) return;
