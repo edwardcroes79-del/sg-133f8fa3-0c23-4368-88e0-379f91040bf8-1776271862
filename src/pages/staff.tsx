@@ -1,10 +1,9 @@
-
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ArrowLeft, Check, X, Clock, Bell, BellOff, AlertCircle, CheckCircle, Volume2, Droplets, Receipt, HandHelping, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, X, Clock, Bell, BellOff, AlertCircle, CheckCircle, Volume2, Droplets, Receipt, HandHelping, Sparkles, ExternalLink } from "lucide-react";
 import { useRouter } from "next/router";
 import { useToast } from "@/hooks/use-toast";
 import { storage, RequestType } from "@/lib/storage";
@@ -34,11 +33,23 @@ export default function StaffPage() {
   const [showNotificationBanner, setShowNotificationBanner] = useState(false);
   const [pendingCountChanged, setPendingCountChanged] = useState(false);
   const [currentPendingCount, setCurrentPendingCount] = useState(0);
-  const [isConnected, setIsConnected] = useState(true);
+  
+  // Enhanced diagnostic states
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "failed" | "disconnected">("disconnected");
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  const [diagnosticLog, setDiagnosticLog] = useState<string[]>([]);
+  const [pollingCount, setPollingCount] = useState(0);
+  
   const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
+
+  const addLog = (message: string) => {
+    const timestamp = new Date().toLocaleTimeString();
+    const logEntry = `[${timestamp}] ${message}`;
+    console.log(logEntry);
+    setDiagnosticLog(prev => [...prev.slice(-9), logEntry]); // Keep last 10 logs
+  };
 
   useEffect(() => {
     if (!isStaffAuthenticated()) {
@@ -175,16 +186,21 @@ export default function StaffPage() {
     }
 
     try {
+      addLog("📊 Fetching requests from Supabase...");
       const { data, error } = await supabase!
         .from("requests")
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        addLog(`❌ Error fetching requests: ${error.message}`);
+        throw error;
+      }
 
       const formattedRequests = data || [];
       const newPendingCount = formattedRequests.filter((r) => r.status === "pending").length;
 
+      addLog(`✓ Loaded ${formattedRequests.length} requests (${newPendingCount} pending)`);
       setCurrentPendingCount(newPendingCount);
       setRequests(formattedRequests);
       setLastUpdate(new Date());
@@ -195,6 +211,7 @@ export default function StaffPage() {
 
         if (notificationsEnabled) {
           const newRequests = newPendingCount - previousPendingCount.current;
+          addLog(`🔔 New requests detected: ${newRequests}`);
           showNotification(
             "New Service Request",
             `${newRequests} new request${newRequests > 1 ? "s" : ""} waiting`
@@ -211,15 +228,36 @@ export default function StaffPage() {
       previousPendingCount.current = newPendingCount;
     } catch (error) {
       console.error("Error loading requests:", error);
+      addLog(`❌ Failed to load requests: ${error}`);
     }
   };
 
+  // Enhanced real-time subscription with diagnostics
   useEffect(() => {
     loadRequests();
 
     if (isSupabaseConfigured() && supabase) {
+      addLog("🚀 Initializing real-time subscription...");
+      setRealtimeStatus("connecting");
+
+      // Fallback polling mechanism
+      const pollInterval = setInterval(async () => {
+        const pollNum = pollingCount + 1;
+        setPollingCount(pollNum);
+        addLog(`🔄 Poll #${pollNum}: Checking for updates...`);
+        await loadRequests();
+      }, 5000); // Poll every 5 seconds
+
+      const channelName = "staff-requests-channel";
+      addLog(`📡 Creating channel: ${channelName}`);
+
       const channel = supabase
-        .channel("requests-channel")
+        .channel(channelName, {
+          config: {
+            broadcast: { self: true },
+            presence: { key: "staff-dashboard" },
+          },
+        })
         .on(
           "postgres_changes",
           {
@@ -228,22 +266,54 @@ export default function StaffPage() {
             table: "requests",
           },
           (payload) => {
-            console.log("Real-time update received:", payload);
+            addLog(`🔥 REAL-TIME EVENT: ${payload.eventType}`);
+            addLog(`   Table: ${payload.table}, Event: ${payload.eventType}`);
             loadRequests();
           }
         )
-        .subscribe((status) => {
-          console.log("Subscription status:", status);
-          setIsConnected(status === "SUBSCRIBED");
+        .subscribe((status, err) => {
+          addLog(`📡 Subscription status: ${status}`);
+          
+          if (err) {
+            addLog(`❌ Subscription error: ${JSON.stringify(err)}`);
+            setRealtimeStatus("failed");
+          }
+          
+          if (status === "SUBSCRIBED") {
+            addLog("✅ ✅ ✅ REAL-TIME ACTIVE!");
+            setRealtimeStatus("connected");
+            toast({
+              title: "Real-time Connected",
+              description: "Staff dashboard is now live!",
+            });
+          } else if (status === "CHANNEL_ERROR") {
+            addLog("❌ CHANNEL_ERROR - Check Replication!");
+            setRealtimeStatus("failed");
+          } else if (status === "TIMED_OUT") {
+            addLog("⏱️ Connection timed out");
+            setRealtimeStatus("failed");
+          } else if (status === "CLOSED") {
+            addLog("🔌 Channel closed");
+            setRealtimeStatus("disconnected");
+          }
         });
 
       return () => {
+        addLog(`🧹 Cleanup: Removing channel ${channelName}`);
+        clearInterval(pollInterval);
         if (channel) {
           supabase.removeChannel(channel);
         }
+        setRealtimeStatus("disconnected");
+        setPollingCount(0);
       };
     } else {
-      const interval = setInterval(loadRequests, 5000);
+      addLog("📍 Using localStorage polling mode");
+      const interval = setInterval(() => {
+        const pollNum = pollingCount + 1;
+        setPollingCount(pollNum);
+        loadRequests();
+      }, 5000);
       return () => clearInterval(interval);
     }
   }, [notificationsEnabled]);
@@ -495,13 +565,66 @@ export default function StaffPage() {
                 <p className="text-lg text-gray-600">Manage incoming service requests in real-time</p>
               </div>
               <div className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm rounded-full border border-gray-200 text-sm shadow-sm">
-                <div className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500"}`} />
+                <div className={`w-2 h-2 rounded-full ${
+                  realtimeStatus === "connected" ? "bg-green-500 animate-pulse" : 
+                  realtimeStatus === "connecting" ? "bg-yellow-500 animate-pulse" : 
+                  "bg-gray-400"
+                }`} />
                 <span className="text-gray-700 font-medium">
-                  {isConnected ? "Live" : "Connecting"} • {getTimeSinceUpdate()}
+                  {realtimeStatus === "connected" ? "Live" : 
+                   realtimeStatus === "connecting" ? "Connecting..." : 
+                   "Polling"} • {getTimeSinceUpdate()}
                 </span>
               </div>
             </div>
           </div>
+
+          {/* Enhanced Diagnostic Panel */}
+          {isSupabaseConfigured() && realtimeStatus !== "connected" && (
+            <Alert className="mb-6 border-yellow-200 bg-yellow-50">
+              <AlertCircle className="h-5 w-5 text-yellow-600" />
+              <AlertDescription>
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-yellow-800 font-medium">
+                      Real-time: {realtimeStatus === "connecting" ? "Connecting..." : "Using Polling Mode"}
+                    </span>
+                    <span className="text-xs text-gray-600">
+                      Polls: {pollingCount}
+                    </span>
+                  </div>
+                  
+                  {diagnosticLog.length > 0 && (
+                    <details className="pt-2 border-t border-yellow-300">
+                      <summary className="text-xs font-semibold text-gray-700 cursor-pointer hover:text-gray-900">
+                        View Connection Log ({diagnosticLog.length} entries)
+                      </summary>
+                      <div className="mt-2 bg-gray-900 text-green-400 p-3 rounded-lg text-xs font-mono max-h-40 overflow-y-auto">
+                        {diagnosticLog.map((log, idx) => (
+                          <div key={idx} className="mb-1">{log}</div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  
+                  <div className="pt-2 border-t border-yellow-300">
+                    <p className="text-sm text-yellow-800 mb-2">
+                      <strong>Enable Instant Updates:</strong> Real-time replication may not be enabled.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="bg-white hover:bg-yellow-50 border-yellow-400 text-yellow-800 hover:text-yellow-900"
+                      onClick={() => window.open("https://supabase.com/dashboard/project/eqbfzmsjjmuyydsdeehx/database/replication", "_blank")}
+                    >
+                      <ExternalLink className="w-4 h-4 mr-2" />
+                      Check Replication Settings
+                    </Button>
+                  </div>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
 
           {showNotificationBanner && (
             <Alert className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 shadow-lg">
