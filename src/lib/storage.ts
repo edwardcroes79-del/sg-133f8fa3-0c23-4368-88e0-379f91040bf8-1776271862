@@ -84,3 +84,5 @@ export const storage = {
     }
   }
 };
+
+export const getStoredRequests = storage.getRequests;

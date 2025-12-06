@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { getStoredRequests, getStoredSettings, getStoredQRCodes } from "./storage";
+import { getStoredRequests } from "./storage";
 
 // SQL to create all tables if they don't exist
 const CREATE_TABLES_SQL = `
