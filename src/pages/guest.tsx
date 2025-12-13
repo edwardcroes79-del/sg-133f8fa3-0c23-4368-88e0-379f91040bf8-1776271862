@@ -365,11 +365,6 @@ export default function GuestPage() {
         </div>
 
         <div className="container relative z-10 mx-auto px-4 py-8">
-          <Button variant="ghost" onClick={() => router.push("/")} className="mb-6 hover:bg-white/50">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Home
-          </Button>
-
           <div className="max-w-2xl mx-auto space-y-4">
             {/* Enhanced Connection Status Diagnostic Panel */}
             <Alert className={`border-2 ${
@@ -527,11 +522,6 @@ export default function GuestPage() {
       </div>
 
       <div className="container relative z-10 mx-auto px-4 py-8">
-        <Button variant="ghost" onClick={() => router.push("/")} className="mb-6 hover:bg-white/50">
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Home
-        </Button>
-
         <div className="max-w-2xl mx-auto">
           <Card className="border-0 shadow-2xl overflow-hidden bg-white/95 backdrop-blur-sm">
             <div className="h-2 bg-gradient-to-r from-orange-500 via-pink-500 to-purple-500"></div>
