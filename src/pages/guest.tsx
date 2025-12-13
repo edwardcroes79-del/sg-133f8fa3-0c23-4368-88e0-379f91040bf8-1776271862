@@ -84,13 +84,22 @@ export default function GuestPage() {
           .from("settings")
           .select("value")
           .eq("key", "request_types")
-          .single();
+          .maybeSingle();
+
+        if (error) {
+          console.error("Error loading request types from Supabase:", error);
+          // Fall back to localStorage
+          const defaultTypes = storage.getEnabledRequestTypes();
+          setRequestTypes(defaultTypes);
+          return;
+        }
 
         if (data && data.value) {
           const types = Array.isArray(data.value) ? data.value : [];
           const enabledTypes = types.filter((t: RequestType) => t.enabled);
           setRequestTypes(enabledTypes);
         } else {
+          // No data found, use defaults from localStorage
           const defaultTypes = storage.getEnabledRequestTypes();
           setRequestTypes(defaultTypes);
         }
