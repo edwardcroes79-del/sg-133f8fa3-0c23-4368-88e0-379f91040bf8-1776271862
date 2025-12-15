@@ -36,13 +36,24 @@ export default function StaffPage() {
   
   // Enhanced diagnostic states
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "failed" | "disconnected">("disconnected");
-  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [diagnosticLog, setDiagnosticLog] = useState<string[]>([]);
   const [pollingCount, setPollingCount] = useState(0);
   
   const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
   const previousPendingCount = useRef(0);
   const hasRequestedPermission = useRef(false);
+
+  // CRITICAL: Add mounted state to prevent hydration mismatch
+  const [mounted, setMounted] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
+
+  // CRITICAL: Set mounted state after client-side hydration
+  useEffect(() => {
+    setMounted(true);
+    setLastUpdate(new Date());
+    setIsIOS(typeof window !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent));
+  }, []);
 
   const addLog = (message: string) => {
     const timestamp = new Date().toLocaleTimeString();
@@ -101,6 +112,9 @@ export default function StaffPage() {
   };
 
   useEffect(() => {
+    // CRITICAL: Only run browser-only checks after mount
+    if (!mounted) return;
+
     if (isNotificationSupported()) {
       const permission = getNotificationPermission();
       setNotificationPermission(permission);
@@ -108,7 +122,7 @@ export default function StaffPage() {
     } else {
       setShowNotificationBanner(true);
     }
-  }, []);
+  }, [mounted]);
 
   const handleRequestNotifications = async () => {
     if (hasRequestedPermission.current) return;
@@ -485,6 +499,9 @@ export default function StaffPage() {
   };
 
   const getTimeSinceUpdate = () => {
+    // CRITICAL: Return empty string during SSR to prevent hydration mismatch
+    if (!mounted || !lastUpdate) return "";
+    
     const seconds = Math.floor((Date.now() - lastUpdate.getTime()) / 1000);
     if (seconds < 60) return `${seconds}s ago`;
     const minutes = Math.floor(seconds / 60);
@@ -513,7 +530,22 @@ export default function StaffPage() {
     };
   };
 
-  const isIOS = typeof window !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
+  // CRITICAL: Don't render time-dependent content until mounted
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+        <Header isStaffAuthenticated={true} onLogout={handleLogout} />
+        <div className="container mx-auto px-4 py-8">
+          <div className="flex items-center justify-center min-h-[60vh]">
+            <div className="text-center">
+              <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+              <p className="text-gray-600">Loading dashboard...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 relative overflow-hidden">
