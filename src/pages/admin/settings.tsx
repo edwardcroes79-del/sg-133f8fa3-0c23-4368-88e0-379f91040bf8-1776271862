@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isAuthenticated } from "@/lib/auth";
 import { Settings, Save, Building2, Bell, Users, Table2, Palette, Plus, Trash2, ListPlus, ArrowLeft, Globe, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/lib/supabase";
 
 interface RequestType {
   id: string;
@@ -140,18 +141,48 @@ export default function AdminSettingsPage() {
     }
   }, [router]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
-    setTimeout(() => {
+    try {
+      // Save to localStorage (backward compatibility)
       localStorage.setItem("system_settings", JSON.stringify(settings));
       localStorage.setItem("footer_settings", JSON.stringify(settings.footer));
+      
+      // Save request types to Supabase
+      const { error } = await supabase
+        .from("settings")
+        .upsert({
+          key: "request_types",
+          value: settings.requestTypes
+        }, {
+          onConflict: "key"
+        });
+
+      if (error) {
+        console.error("Error saving to Supabase:", error);
+        toast({
+          title: "Warning",
+          description: "Settings saved locally but failed to sync with database.",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Settings saved",
+          description: "Your system preferences have been updated successfully.",
+        });
+      }
+      
       setHasChanges(false);
-      setIsSaving(false);
+    } catch (error) {
+      console.error("Error saving settings:", error);
       toast({
-        title: "Settings saved",
-        description: "Your system preferences have been updated successfully.",
+        title: "Error",
+        description: "Failed to save settings. Please try again.",
+        variant: "destructive"
       });
-    }, 500);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const updateSettings = (updates: Partial<SystemSettings>) => {
