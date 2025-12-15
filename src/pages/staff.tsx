@@ -64,7 +64,14 @@ export default function StaffPage() {
           .from("settings")
           .select("value")
           .eq("key", "request_types")
-          .single();
+          .maybeSingle();
+
+        if (error) {
+          console.error("Error loading request types:", error);
+          const defaultTypes = storage.getEnabledRequestTypes();
+          setRequestTypes(defaultTypes);
+          return;
+        }
 
         if (data && data.value) {
           const types = Array.isArray(data.value) ? data.value : [];
