@@ -71,22 +71,47 @@ CREATE POLICY "Allow all operations on table_qr" ON table_qr FOR ALL USING (true
 `;
 
 /**
- * Initialize database schema - creates all tables if they don't exist
+ * Verify database schema exists by checking for required tables
  */
-export async function initializeDatabase(): Promise<{ success: boolean; message: string }> {
+export async function verifyDatabaseSchema(): Promise<{ success: boolean; message: string }> {
   try {
-    // Execute the SQL to create tables
-    const { error } = await supabase.rpc('exec_sql', { sql: CREATE_TABLES_SQL });
+    // Try to query the requests table to verify schema exists
+    const { error } = await supabase
+      .from("requests")
+      .select("id")
+      .limit(1);
     
     if (error) {
-      console.error("Database initialization error:", error);
+      // If error contains "relation does not exist", schema is not set up
+      if (error.message.includes("relation") || error.message.includes("does not exist")) {
+        return {
+          success: false,
+          message: "Database schema not found. Please run the SQL script manually in Supabase SQL Editor."
+        };
+      }
       return {
         success: false,
-        message: `Failed to initialize database: ${error.message}. Please run the SQL script manually in Supabase SQL Editor.`
+        message: `Database error: ${error.message}`
       };
     }
 
-    // Initialize default settings
+    return {
+      success: true,
+      message: "Database schema is properly configured!"
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: `Failed to verify schema: ${error.message}`
+    };
+  }
+}
+
+/**
+ * Initialize default settings after schema is created
+ */
+export async function initializeDefaultSettings(): Promise<{ success: boolean; message: string }> {
+  try {
     const defaultSettings = {
       request_types: ["Water", "Bill", "Menu", "Assistance"],
       business_info: {
@@ -106,18 +131,21 @@ export async function initializeDatabase(): Promise<{ success: boolean; message:
       
       if (settingsError) {
         console.error(`Error inserting default setting ${key}:`, settingsError);
+        return {
+          success: false,
+          message: `Failed to initialize setting: ${key}`
+        };
       }
     }
 
     return {
       success: true,
-      message: "Database initialized successfully! All tables have been created."
+      message: "Default settings initialized successfully!"
     };
-  } catch (error) {
-    console.error("Database initialization error:", error);
+  } catch (error: any) {
     return {
       success: false,
-      message: "Database initialization failed. Please check your Supabase connection and try running the SQL script manually."
+      message: `Failed to initialize settings: ${error.message}`
     };
   }
 }

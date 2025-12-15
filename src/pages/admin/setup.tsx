@@ -3,10 +3,10 @@ import { useRouter } from "next/router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Database, Copy, Check, ExternalLink, CheckCircle, Circle, ArrowRight, ArrowLeft, AlertCircle } from "lucide-react";
+import { Database, Copy, Check, ExternalLink, CheckCircle, Circle, ArrowRight, ArrowLeft, AlertCircle, RefreshCw } from "lucide-react";
 import { Header } from "@/components/Header";
 import { isSupabaseConfigured } from "@/lib/supabase";
-import { migrateToSupabase, initializeDatabase } from "@/lib/supabase-migration";
+import { migrateToSupabase, verifyDatabaseSchema, initializeDefaultSettings } from "@/lib/supabase-migration";
 import { useToast } from "@/hooks/use-toast";
 
 export default function SetupPage() {
@@ -17,9 +17,8 @@ export default function SetupPage() {
   const [sqlCopied, setSqlCopied] = useState(false);
   const [schemaCreated, setSchemaCreated] = useState(false);
   const [isMigrating, setIsMigrating] = useState(false);
-  const [isInitializing, setIsInitializing] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [migrationComplete, setMigrationComplete] = useState(false);
-  const [initializationComplete, setInitializationComplete] = useState(false);
   const [supabaseConfigured, setSupabaseConfigured] = useState(false);
 
   // Check Supabase configuration only on client-side after mount
@@ -137,6 +136,46 @@ CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings
     }
   };
 
+  const handleVerifySchema = async () => {
+    setIsVerifying(true);
+    try {
+      const result = await verifyDatabaseSchema();
+      
+      if (result.success) {
+        setSchemaCreated(true);
+        toast({
+          title: "Schema Verified!",
+          description: "Your database schema is properly configured.",
+        });
+        
+        // Initialize default settings
+        const settingsResult = await initializeDefaultSettings();
+        if (settingsResult.success) {
+          toast({
+            title: "Settings Initialized",
+            description: "Default settings have been created.",
+          });
+        }
+        
+        setCurrentStep(3);
+      } else {
+        toast({
+          title: "Schema Not Found",
+          description: result.message,
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Verification Failed",
+        description: error.message || "Could not verify database schema.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
   const handleMigration = async () => {
     setIsMigrating(true);
     try {
@@ -162,60 +201,6 @@ CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings
       });
     } finally {
       setIsMigrating(false);
-    }
-  };
-
-  const handleAutoSetup = async () => {
-    setIsInitializing(true);
-    try {
-      // Step 1: Initialize database schema
-      toast({
-        title: "Creating Database Tables...",
-        description: "Please wait while we set up your database schema.",
-      });
-
-      const initResult = await initializeDatabase();
-      
-      if (!initResult.success) {
-        toast({
-          title: "Schema Creation Failed",
-          description: initResult.message,
-          variant: "destructive",
-        });
-        setIsInitializing(false);
-        return;
-      }
-
-      setInitializationComplete(true);
-      toast({
-        title: "Database Schema Created!",
-        description: "Now migrating your existing data...",
-      });
-
-      // Step 2: Migrate existing data
-      const migrationResult = await migrateToSupabase();
-      
-      if (migrationResult.success) {
-        setMigrationComplete(true);
-        toast({
-          title: "Setup Complete!",
-          description: "Your database is ready and all data has been migrated.",
-        });
-        setCurrentStep(3);
-      } else {
-        toast({
-          title: "Migration Info",
-          description: migrationResult.message,
-        });
-      }
-    } catch (error) {
-      toast({
-        title: "Setup Failed",
-        description: "An error occurred during automatic setup. Please try manual setup.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsInitializing(false);
     }
   };
 
@@ -317,53 +302,6 @@ CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings
             </Alert>
           )}
 
-          {/* Add One-Click Setup Card */}
-          {supabaseConfigured && currentStep === 1 && (
-            <Card className="mb-6 border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 shadow-xl">
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center">
-                    <CheckCircle className="w-6 h-6 text-white" />
-                  </div>
-                  Automatic Setup (Recommended)
-                </CardTitle>
-                <CardDescription className="text-base">
-                  Let us handle everything automatically. This will create all database tables and migrate your existing data in one click.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button
-                  onClick={handleAutoSetup}
-                  disabled={isInitializing}
-                  size="lg"
-                  className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-lg text-lg py-6"
-                >
-                  {isInitializing ? (
-                    <>
-                      <Circle className="w-6 h-6 mr-3 animate-spin" />
-                      Setting Up Database...
-                    </>
-                  ) : (
-                    <>
-                      <Database className="w-6 h-6 mr-3" />
-                      Complete Setup Automatically
-                    </>
-                  )}
-                </Button>
-                
-                <div className="mt-4 text-center">
-                  <Button
-                    variant="ghost"
-                    onClick={() => setCurrentStep(1)}
-                    className="text-gray-600 hover:text-gray-900"
-                  >
-                    Or follow manual setup steps below
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
           {currentStep === 1 && (
             <Card className="border-0 shadow-lg bg-white/95 backdrop-blur-sm">
               <CardHeader>
@@ -437,7 +375,7 @@ CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings
                     <div className="flex-1">
                       <p className="font-medium text-gray-900 mb-2">Open Supabase SQL Editor</p>
                       <a
-                        href="https://supabase.com/dashboard/project/eqbfzmsjjmuyydsdeehx/sql/new"
+                        href="https://supabase.com/dashboard/project/_/sql/new"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 text-blue-600 hover:underline"
@@ -487,9 +425,27 @@ CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings
                     </div>
                     <div className="flex-1">
                       <p className="font-medium text-gray-900 mb-2">Verify Success</p>
-                      <p className="text-sm text-gray-700">
-                        You should see a success message in Supabase. Check that all tables were created successfully.
+                      <p className="text-sm text-gray-700 mb-2">
+                        You should see a success message in Supabase. Then click "Verify Schema" below to confirm.
                       </p>
+                      <Button
+                        onClick={handleVerifySchema}
+                        disabled={isVerifying || !supabaseConfigured}
+                        variant="outline"
+                        size="sm"
+                      >
+                        {isVerifying ? (
+                          <>
+                            <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                            Verifying...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle className="w-4 h-4 mr-2" />
+                            Verify Schema
+                          </>
+                        )}
+                      </Button>
                     </div>
                   </div>
                 </div>
