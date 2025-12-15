@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 export default function SetupPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const [mounted, setMounted] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [sqlCopied, setSqlCopied] = useState(false);
   const [schemaCreated, setSchemaCreated] = useState(false);
@@ -19,7 +20,25 @@ export default function SetupPage() {
   const [isInitializing, setIsInitializing] = useState(false);
   const [migrationComplete, setMigrationComplete] = useState(false);
   const [initializationComplete, setInitializationComplete] = useState(false);
-  const supabaseConfigured = isSupabaseConfigured();
+  const [supabaseConfigured, setSupabaseConfigured] = useState(false);
+
+  // Check Supabase configuration only on client-side after mount
+  useEffect(() => {
+    setMounted(true);
+    setSupabaseConfigured(isSupabaseConfigured());
+  }, []);
+
+  // Show loading state during hydration
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading setup...</p>
+        </div>
+      </div>
+    );
+  }
 
   const sqlScript = `-- Restaurant App Database Schema
 -- Run this script in your Supabase SQL Editor
